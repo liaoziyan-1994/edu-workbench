@@ -1712,7 +1712,7 @@ function renderTodo(){
     '<button class="todo-subtab' + (sub === "note" ? ' active' : '') + '" data-tsub="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" style="vertical-align:-3px;margin-right:4px"><path d="M4 20l4-1L19.5 7.5a2 2 0 0 0-3-3L5 16l-1 4Z"/><path d="M13.5 6.5l3 3"/></svg>今日备忘</button>' +
     '<button class="todo-subtab' + (sub === "list" ? ' active' : '') + '" data-tsub="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17" style="vertical-align:-3px;margin-right:4px"><rect x="4" y="4" width="16" height="17" rx="4"/><path d="M8 12.5l2.6 2.6L16 9.6"/></svg>待办事项备忘</button>' +
     '</div>';
-  html += sub === "list" ? renderTodoList() : renderTodoNote();
+  html += sub === "list" ? renderTodoBoard() : renderTodoNote();
   wrap.innerHTML = html;
 }
 function renderTodoNote(){
@@ -1722,6 +1722,10 @@ function renderTodoNote(){
     '<textarea id="todoBigNote" placeholder="想到什么写什么：今天的安排、跟进要点、灵感碎片……整块随便写">' + esc(note.text || "") + '</textarea>' +
     '<div class="memo-foot"><span id="bignoteFoot">最后编辑 ' + esc(note.updated || "—") + '</span></div>' +
     '</div>';
+}
+/* 「待办事项备忘」子页：与今日备忘完全同款的一整块大记事本（不再按时间分条） */
+function renderTodoBoard(){
+  return boardNoteCardHtml("待办事项备忘");
 }
 /* 待办清单：只读数据做计算与渲染，事件全部走已有的 todoAdd/todoToggle/todoDel */
 function todoSorted(arr){
@@ -1775,16 +1779,20 @@ function renderTodoList(){
   return html;
 }
 
-/* ---- 留言板：与「今日备忘」完全同款的大记事本界面，不分条、不按时间 ---- */
-function renderBoard(){
-  var wrap = document.getElementById("specialWrap");
+/* ---- 留言板：与「今日备忘」完全同款的大记事本界面，不分条、不按时间 ----
+   纯 HTML 生成函数（不碰 DOM），供留言板视图和每日任务子页共用；
+   两处共用同一份 boardNote 数据，即全工作台只有「一整块」留言板。 ---- */
+function boardNoteCardHtml(title){
   var note = loadObj("boardNote", {text:"", updated:""}) || {text:"", updated:""};
-  var html = '<div class="card bignote-card">' +
-    '<div class="sec-title"><svg viewBox="0 0 24 24" fill="none" stroke="#9d8cb8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M4 20l4-1L19.5 7.5a2 2 0 0 0-3-3L5 16l-1 4Z"/><path d="M13.5 6.5l3 3"/></svg> 留言板 <span class="bignote-hint">直接打字，自动保存</span></div>' +
+  return '<div class="card bignote-card">' +
+    '<div class="sec-title"><svg viewBox="0 0 24 24" fill="none" stroke="#9d8cb8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M4 20l4-1L19.5 7.5a2 2 0 0 0-3-3L5 16l-1 4Z"/><path d="M13.5 6.5l3 3"/></svg> ' + esc(title) + ' <span class="bignote-hint">直接打字，自动保存</span></div>' +
     '<textarea id="boardBigNote" placeholder="想到什么写什么：留言、安排、跟进要点、灵感碎片……整块随便写">' + esc(note.text || "") + '</textarea>' +
     '<div class="memo-foot"><span id="boardFoot">最后编辑 ' + esc(note.updated || "—") + '</span></div>' +
     '</div>';
-  wrap.innerHTML = html;
+}
+function renderBoard(){
+  var wrap = document.getElementById("specialWrap");
+  wrap.innerHTML = boardNoteCardHtml("留言板");
 }
 
 /* ---- 特殊视图：本月冲冲冲鸭！（三大板块备忘） ---- */
