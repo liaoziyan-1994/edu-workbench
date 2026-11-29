@@ -207,6 +207,10 @@ a{color:var(--primary-deep)}
 .bignote-card{padding:16px 18px;margin-top:16px;border:2px dashed #d9cfeb}
 .bignote-card textarea{width:100%;min-height:480px;background:#fff;border:1px solid var(--panel-line);border-radius:16px;padding:16px 18px;font-size:16px;line-height:1.8;resize:vertical;font-family:inherit;color:var(--ink)}
 .bignote-card textarea:focus{outline:none;border-color:#b9a7d6;box-shadow:0 0 0 3px rgba(157,140,184,.15)}
+.board-card textarea{min-height:600px}
+@media (max-width:768px){
+  .board-card textarea{min-height:420px;font-size:16px}
+}
 .bignote-hint{font-size:12px;font-weight:400;color:var(--ink-soft);letter-spacing:1px;margin-left:6px}
 /* 每日任务：子选项（今日备忘 / 待办事项备忘） */
 .todo-subtabs{display:flex;gap:8px;margin-top:16px}
@@ -876,7 +880,7 @@ var GROUPS = {
 };
 
 var NAV = [
-  {label:"日常", items:[{v:"todo",label:"每日任务",icon:ICONS.carrot},{v:"memo",label:"本月冲冲冲鸭！",icon:ICONS.pin}]},
+  {label:"日常", items:[{v:"todo",label:"每日任务",icon:ICONS.carrot},{v:"board",label:"留言板",icon:ICONS.folder},{v:"memo",label:"本月冲冲冲鸭！",icon:ICONS.pin}]},
   {label:"已签约重点跟进", items:[
     {v:"fuFocus",label:"重点关注",icon:ICONS.star,group:"fu"},
     {v:"fuReferral",label:"转介绍大户",icon:ICONS.people,group:"fu"}
@@ -1775,6 +1779,18 @@ function renderTodoList(){
   return html;
 }
 
+/* ---- 留言板：完整一大块自由书写，不分条、不按时间排列 ---- */
+function renderBoard(){
+  var wrap = document.getElementById("specialWrap");
+  var note = loadObj("boardNote", {text:"", updated:""}) || {text:"", updated:""};
+  var html = '<div class="card bignote-card board-card">' +
+    '<div class="sec-title"><svg viewBox="0 0 24 24" fill="none" stroke="#9d8cb8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 4.5l2.3 4.7 5.2.8-3.7 3.6.9 5.2-4.7-2.5-4.7 2.5.9-5.2L4.5 10l5.2-.8L12 4.5Z" fill="#eae2f3"/></svg> 留言板 <span class="bignote-hint">一整块随便写，自动保存，不分条不限时间</span></div>' +
+    '<textarea id="boardBigNote" placeholder="想留言什么就写什么：安排、提醒、给谁的话、随手记……整块自由写，不用管格式和时间，换行分段都可以。">' + esc(note.text || "") + '</textarea>' +
+    '<div class="memo-foot"><span id="boardFoot">最后编辑 ' + esc(note.updated || "—") + '</span></div>' +
+    '</div>';
+  wrap.innerHTML = html;
+}
+
 /* ---- 特殊视图：本月冲冲冲鸭！（三大板块备忘） ---- */
 function nowStr(){
   var d = new Date();
@@ -2314,6 +2330,7 @@ function renderViewHead(){
   var title = "小醋包的工作台";
   var icon = ICONS.carrot;
   if(state.view === "todo"){ title = "每日任务"; btn.style.display = "none"; }
+  else if(state.view === "board"){ title = "留言板"; icon = ICONS.folder; btn.style.display = "none"; }
   else if(state.view === "memo"){ title = "本月冲冲冲鸭！"; icon = ICONS.duck; btn.style.display = "none"; }
   else if(state.view === "workplan"){ title = "每周工作计划（周一 ~ 周日）"; btn.style.display = "none"; }
   else if(state.view === "perfDash"){ title = "本月业绩进度看板"; btn.style.display = "none"; }
@@ -2353,6 +2370,7 @@ function refreshAll(){
   renderBanner();
   var v = state.view;
   if(v === "todo"){ hideGeneric(); renderTodo(); renderViewHead(); renderForm(); return; }
+  if(v === "board"){ hideGeneric(); renderBoard(); renderViewHead(); renderForm(); return; }
   if(v === "memo"){ hideGeneric(); renderMemo(); renderViewHead(); renderForm(); return; }
   if(v === "workplan"){ hideGeneric(); renderWorkplan(); renderViewHead(); renderForm(); return; }
   if(v === "perfDash"){ hideGeneric(); renderPerfDash(); renderViewHead(); renderForm(); return; }
@@ -2567,6 +2585,15 @@ document.getElementById("specialWrap").addEventListener("input", function(e){
     window.__bignoteTimer = setTimeout(function(){
       saveObj("todoNote", {text: document.getElementById("todoBigNote").value, updated: nowStr()});
       var foot = document.getElementById("bignoteFoot");
+      if(foot) foot.textContent = "最后编辑 " + nowStr();
+    }, 500);
+    return;
+  }
+  if(e.target && e.target.id === "boardBigNote"){
+    if(typeof window.__boardTimer === "number") clearTimeout(window.__boardTimer);
+    window.__boardTimer = setTimeout(function(){
+      saveObj("boardNote", {text: document.getElementById("boardBigNote").value, updated: nowStr()});
+      var foot = document.getElementById("boardFoot");
       if(foot) foot.textContent = "最后编辑 " + nowStr();
     }, 500);
     return;
@@ -2846,6 +2873,7 @@ document.getElementById("btnExport").addEventListener("click", function(){
   payload.data.todo = data.todo || [];
   payload.data.memo = data.memo || [];
   payload.data.todoNote = loadObj("todoNote", {text:"", updated:""});
+  payload.data.boardNote = loadObj("boardNote", {text:"", updated:""});
   payload.data.monthNote = loadObj("monthNote", {});
   payload.data.perfMeta = loadObj(PREFIX + "perfMeta", {});
   var blob = new Blob([JSON.stringify(payload, null, 2)], {type:"application/json"});
@@ -2878,6 +2906,7 @@ document.getElementById("importFile").addEventListener("change", function(e){
       });
       if(src.perfMeta && typeof src.perfMeta === "object"){ saveObj(PREFIX + "perfMeta", src.perfMeta); okCount++; }
       if(src.todoNote && typeof src.todoNote === "object"){ saveObj("todoNote", src.todoNote); okCount++; }
+      if(src.boardNote && typeof src.boardNote === "object"){ saveObj("boardNote", src.boardNote); okCount++; }
       if(src.monthNote && typeof src.monthNote === "object"){ saveObj("monthNote", src.monthNote); okCount++; }
       if(okCount){ ensureIds(); toast("导入成功，已恢复数据"); refreshAll(); }
       else toast("文件里没有可识别的数据");
