@@ -207,10 +207,6 @@ a{color:var(--primary-deep)}
 .bignote-card{padding:16px 18px;margin-top:16px;border:2px dashed #d9cfeb}
 .bignote-card textarea{width:100%;min-height:480px;background:#fff;border:1px solid var(--panel-line);border-radius:16px;padding:16px 18px;font-size:16px;line-height:1.8;resize:vertical;font-family:inherit;color:var(--ink)}
 .bignote-card textarea:focus{outline:none;border-color:#b9a7d6;box-shadow:0 0 0 3px rgba(157,140,184,.15)}
-.board-card textarea{min-height:600px}
-@media (max-width:768px){
-  .board-card textarea{min-height:420px;font-size:16px}
-}
 .bignote-hint{font-size:12px;font-weight:400;color:var(--ink-soft);letter-spacing:1px;margin-left:6px}
 /* 每日任务：子选项（今日备忘 / 待办事项备忘） */
 .todo-subtabs{display:flex;gap:8px;margin-top:16px}
@@ -1779,13 +1775,13 @@ function renderTodoList(){
   return html;
 }
 
-/* ---- 留言板：完整一大块自由书写，不分条、不按时间排列 ---- */
+/* ---- 留言板：与「今日备忘」完全同款的大记事本界面，不分条、不按时间 ---- */
 function renderBoard(){
   var wrap = document.getElementById("specialWrap");
   var note = loadObj("boardNote", {text:"", updated:""}) || {text:"", updated:""};
-  var html = '<div class="card bignote-card board-card">' +
-    '<div class="sec-title"><svg viewBox="0 0 24 24" fill="none" stroke="#9d8cb8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 4.5l2.3 4.7 5.2.8-3.7 3.6.9 5.2-4.7-2.5-4.7 2.5.9-5.2L4.5 10l5.2-.8L12 4.5Z" fill="#eae2f3"/></svg> 留言板 <span class="bignote-hint">一整块随便写，自动保存，不分条不限时间</span></div>' +
-    '<textarea id="boardBigNote" placeholder="想留言什么就写什么：安排、提醒、给谁的话、随手记……整块自由写，不用管格式和时间，换行分段都可以。">' + esc(note.text || "") + '</textarea>' +
+  var html = '<div class="card bignote-card">' +
+    '<div class="sec-title"><svg viewBox="0 0 24 24" fill="none" stroke="#9d8cb8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M4 20l4-1L19.5 7.5a2 2 0 0 0-3-3L5 16l-1 4Z"/><path d="M13.5 6.5l3 3"/></svg> 留言板 <span class="bignote-hint">直接打字，自动保存</span></div>' +
+    '<textarea id="boardBigNote" placeholder="想到什么写什么：留言、安排、跟进要点、灵感碎片……整块随便写">' + esc(note.text || "") + '</textarea>' +
     '<div class="memo-foot"><span id="boardFoot">最后编辑 ' + esc(note.updated || "—") + '</span></div>' +
     '</div>';
   wrap.innerHTML = html;
