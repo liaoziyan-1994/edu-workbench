@@ -207,6 +207,12 @@ a{color:var(--primary-deep)}
 .bignote-card{padding:16px 18px;margin-top:16px;border:2px dashed #d9cfeb}
 .bignote-card textarea{width:100%;min-height:480px;background:#fff;border:1px solid var(--panel-line);border-radius:16px;padding:16px 18px;font-size:16px;line-height:1.8;resize:vertical;font-family:inherit;color:var(--ink)}
 .bignote-card textarea:focus{outline:none;border-color:#b9a7d6;box-shadow:0 0 0 3px rgba(157,140,184,.15)}
+.pm-switch{display:flex;align-items:center;gap:10px;margin-bottom:14px;background:#fff;border:1px solid var(--panel-line);border-radius:14px;padding:8px 12px}
+.pm-btn{width:36px;height:36px;min-width:36px;border:1px solid var(--panel-line);background:#fff;border-radius:10px;font-size:20px;line-height:1;color:#7c6a99;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.pm-btn:disabled{opacity:.35;cursor:default}
+.pm-btn:active{background:var(--panel-soft)}
+.pm-label{font-size:16px;color:var(--ink);letter-spacing:.5px}
+.pm-cur{margin-left:auto;border:1px solid #d9cfeb;background:#f6f2fb;color:#7c6a99;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
 .bignote-hint{font-size:12px;font-weight:400;color:var(--ink-soft);letter-spacing:1px;margin-left:6px}
 /* 每日任务：子选项（今日备忘 / 待办事项备忘） */
 .todo-subtabs{display:flex;gap:8px;margin-top:16px}
@@ -1570,11 +1576,39 @@ function computeGrade(g, base){
   return ni > 5 ? "已毕业" : seq[ni];
 }
 function monthPrefix(){ return todayStr().slice(0, 7); }
+function monthShift(m, delta){
+  var y = parseInt(m.slice(0, 4), 10), mo = parseInt(m.slice(5), 10) - 1 + delta;
+  var d = new Date(y, mo, 1);
+  return d.getFullYear() + "-" + p2(d.getMonth() + 1);
+}
+function fmtMonthCN(m){ return parseInt(m.slice(0, 4), 10) + "年" + parseInt(m.slice(5), 10) + "月"; }
+/* 业绩目标按月存储：perfMeta = { "2026-11": {targetAmount, targetHeads}, ... } */
+function perfMetaOfMonth(m){
+  var all = loadObj(PREFIX + "perfMeta", {}) || {};
+  var v = all[m];
+  return (v && typeof v === "object") ? v : {};
+}
+/* 一次性迁移：旧版目标是单值结构，升级时归入上一个自然月（当时正在使用的月份） */
+function migratePerfMeta(){
+  try{
+    var raw = loadObj(PREFIX + "perfMeta", null);
+    if(!raw || typeof raw !== "object") return;
+    if(raw.targetAmount === undefined && raw.targetHeads === undefined) return;
+    var now = new Date();
+    var y = now.getFullYear(), mo = now.getMonth() - 1;
+    if(mo < 0){ mo = 11; y -= 1; }
+    var pm = y + "-" + p2(mo + 1);
+    var all = loadObj(PREFIX + "perfMeta", {}) || {};
+    if(!all[pm]) all[pm] = { targetAmount: raw.targetAmount, targetHeads: raw.targetHeads };
+    delete all.targetAmount; delete all.targetHeads;
+    saveObj(PREFIX + "perfMeta", all);
+  }catch(e){}
+}
 function fmtY(n){ return "¥" + Number(n || 0).toLocaleString(); }
 function num(v){ var x = parseFloat(v); return isNaN(x) ? 0 : x; }
 
-function perfCalc(){
-  var m = monthPrefix();
+function perfCalc(m){
+  if(!m) m = monthPrefix();
   var recs = (data.perfRec || []).filter(function(x){ return (x["日期"] || "").indexOf(m) === 0; });
   var refs = (data.perfRefund || []).filter(function(x){ return (x["日期"] || "").indexOf(m) === 0; });
   var pres = (data.perfPre || []).filter(function(x){ return (x["日期"] || "").indexOf(m) === 0; });
@@ -1582,8 +1616,9 @@ function perfCalc(){
   recs.forEach(function(x){ total += num(x["金额"]); heads += num(x["人头"]); });
   refs.forEach(function(x){ refund += num(x["金额"]); });
   pres.forEach(function(x){ presale += num(x["金额"]); });
-  var meta = loadObj(PREFIX + "perfMeta", {}) || {};
+  var meta = perfMetaOfMonth(m);
   return {
+    month: m,
     total: total, heads: heads, refund: refund, presale: presale,
     current: total - refund,
     forecast: total - refund + presale,
@@ -2009,14 +2044,18 @@ function renderWorkplan(){
   wrap.innerHTML = html;
 }
 
-/* ---- 特殊视图：业绩看板 ---- */
+/* ---- 特殊视图：业绩看板（支持按月切换，历史月份数据留存可查） ---- */
 function renderPerfDash(){
   var wrap = document.getElementById("specialWrap");
-  var p = perfCalc();
+  if(!state.perfMonth) state.perfMonth = monthPrefix();
+  var m = state.perfMonth;
+  var isCur = m === monthPrefix();
+  var pmShort = parseInt(m.slice(5), 10) + "月";
+  var p = perfCalc(m);
   var pct = p.tAmount > 0 ? Math.min(1, p.current / p.tAmount) : 0;
   var hpct = p.tHeads > 0 ? Math.min(1, p.heads / p.tHeads) : 0;
   var C = 2 * Math.PI * 52;
-  var meta = loadObj(PREFIX + "perfMeta", {}) || {};
+  var meta = perfMetaOfMonth(m);
   /* 每日业绩柱状图 */
   var byDay = {};
   p.recs.forEach(function(x){ byDay[x["日期"]] = (byDay[x["日期"]] || 0) + num(x["金额"]); });
@@ -2059,7 +2098,7 @@ function renderPerfDash(){
     }
     mileHtml = '<div class="card perf-chart"><h3>目标节点 · 差额一览</h3>' +
       '<div class="mile-grid">' + mileRow(0.6) + mileRow(0.8) + '</div>' +
-      (preList ? '<div class="refund-mini">本月预收金额明细（到账后请记入「业绩录入」并从预收金额删除）：' + preList + '</div>' : '<div class="refund-mini">本月暂无预收金额记录</div>') +
+      (preList ? '<div class="refund-mini">' + pmShort + '预收金额明细（到账后请记入「业绩录入」并从预收金额删除）：' + preList + '</div>' : '<div class="refund-mini">' + pmShort + '暂无预收金额记录</div>') +
       '</div>';
   }else{
     mileHtml = '<div class="card perf-chart"><h3>目标节点 · 差额一览</h3><div class="wp-none">先在下方「保存目标」里填月度总业绩目标，这里会自动算出 60% / 80% 节点金额和差额</div></div>';
@@ -2069,13 +2108,19 @@ function renderPerfDash(){
     '<button class="subtab" data-sub="perfRec">业绩录入</button>' +
     '<button class="subtab" data-sub="perfRefund">退费登记</button>' +
     '<button class="subtab" data-sub="perfPre">预收金额登记</button></nav>' +
+    '<div class="pm-switch">' +
+    '<button class="pm-btn" data-act="pmPrev" title="查看上一月">‹</button>' +
+    '<b class="pm-label">' + fmtMonthCN(m) + (isCur ? ' · 本月' : '') + '</b>' +
+    '<button class="pm-btn" data-act="pmNext"' + (isCur ? ' disabled' : '') + ' title="查看下一月">›</button>' +
+    (isCur ? '' : '<button class="pm-cur" data-act="pmCur">回到本月</button>') +
+    '</div>' +
     '<div class="perf-cards">' +
-    '<div class="card perf-card"><div class="num">' + fmtY(p.total) + '</div><div class="lbl">本月总业绩</div></div>' +
-    '<div class="card perf-card"><div class="num red">-' + fmtY(p.refund) + '</div><div class="lbl">本月退费（' + p.refs.length + '笔）</div></div>' +
-    '<div class="card perf-card"><div class="num green">' + fmtY(p.current) + '</div><div class="lbl">目前业绩 = 总业绩 - 退费</div></div>' +
-    '<div class="card perf-card"><div class="num" style="color:#b99a63">' + fmtY(p.presale) + '</div><div class="lbl">本月预收金额（' + p.pres.length + '笔，未到账）</div></div>' +
-    '<div class="card perf-card"><div class="num green">' + fmtY(p.forecast) + '</div><div class="lbl">预计业绩 = 目前业绩 + 预收金额</div></div>' +
-    '<div class="card perf-card"><div class="num">' + p.heads + '</div><div class="lbl">本月人头' + (p.tHeads ? ' / 目标 ' + p.tHeads : '') + '</div></div>' +
+    '<div class="card perf-card"><div class="num">' + fmtY(p.total) + '</div><div class="lbl">' + pmShort + '总业绩</div></div>' +
+    '<div class="card perf-card"><div class="num red">-' + fmtY(p.refund) + '</div><div class="lbl">' + pmShort + '退费（' + p.refs.length + '笔）</div></div>' +
+    '<div class="card perf-card"><div class="num green">' + fmtY(p.current) + '</div><div class="lbl">' + pmShort + '业绩 = 总业绩 - 退费</div></div>' +
+    '<div class="card perf-card"><div class="num" style="color:#b99a63">' + fmtY(p.presale) + '</div><div class="lbl">' + pmShort + '预收金额（' + p.pres.length + '笔，未到账）</div></div>' +
+    '<div class="card perf-card"><div class="num green">' + fmtY(p.forecast) + '</div><div class="lbl">预计业绩 = ' + pmShort + '业绩 + 预收金额</div></div>' +
+    '<div class="card perf-card"><div class="num">' + p.heads + '</div><div class="lbl">' + pmShort + '人头' + (p.tHeads ? ' / 目标 ' + p.tHeads : '') + '</div></div>' +
     '</div>';
   html += '<div class="card perf-chart"><h3>业绩进度</h3><div class="perf-ring-wrap">' +
     '<svg viewBox="0 0 140 140" width="140" height="140">' +
@@ -2087,14 +2132,14 @@ function renderPerfDash(){
     '<div style="flex:1;min-width:200px">' +
     '<div class="wp-none">人头进度 ' + p.heads + (p.tHeads ? " / " + p.tHeads : "") + '</div>' +
     '<div style="background:#e6ddf0;border-radius:10px;height:14px;margin-top:6px;overflow:hidden"><div style="width:' + Math.round(hpct * 100) + '%;background:#b99a63;height:100%;border-radius:10px"></div></div>' +
-    (refundList ? '<div class="refund-mini">本月退费明细：' + refundList + '</div>' : '<div class="refund-mini">本月暂无退费记录</div>') +
+    (refundList ? '<div class="refund-mini">' + pmShort + '退费明细：' + refundList + '</div>' : '<div class="refund-mini">' + pmShort + '暂无退费记录</div>') +
     '</div></div></div>';
   html += '<div class="card perf-chart"><h3>每日业绩</h3>' + chartSvg + '</div>';
   html += mileHtml;
   html += '<div class="card perf-meta">' +
-    '<div class="field"><label>月度总业绩目标（¥）</label><input type="number" id="metaAmount" value="' + esc(meta.targetAmount || "") + '" placeholder="如 80000"></div>' +
-    '<div class="field"><label>月度人头目标</label><input type="number" id="metaHeads" value="' + esc(meta.targetHeads || "") + '" placeholder="如 4"></div>' +
-    '<button class="btn-primary" data-act="saveMeta" style="min-height:44px">保存目标</button>' +
+    '<div class="field"><label>' + fmtMonthCN(m) + '总业绩目标（¥）</label><input type="number" id="metaAmount" value="' + esc(meta.targetAmount || "") + '" placeholder="如 80000"></div>' +
+    '<div class="field"><label>' + fmtMonthCN(m) + '人头目标</label><input type="number" id="metaHeads" value="' + esc(meta.targetHeads || "") + '" placeholder="如 4"></div>' +
+    '<button class="btn-primary" data-act="saveMeta" style="min-height:44px">保存' + pmShort + '目标</button>' +
     '</div>';
   html += '<div class="wp-none" style="margin-bottom:10px">录入业绩去「业绩录入」，登记退费去「退费登记」（退费需填学生姓名和金额）；家长已交定金/口头确定但还没到账的，先记到「预收金额登记」，到账后再记入「业绩录入」。</div>';
   wrap.innerHTML = html;
@@ -2337,7 +2382,7 @@ function renderViewHead(){
   else if(state.view === "board"){ title = "留言板"; icon = ICONS.folder; btn.style.display = "none"; }
   else if(state.view === "memo"){ title = "本月冲冲冲鸭！"; icon = ICONS.duck; btn.style.display = "none"; }
   else if(state.view === "workplan"){ title = "每周工作计划（周一 ~ 周日）"; btn.style.display = "none"; }
-  else if(state.view === "perfDash"){ title = "本月业绩进度看板"; btn.style.display = "none"; }
+  else if(state.view === "perfDash"){ title = "业绩进度看板"; btn.style.display = "none"; }
   else{
     var ds = DATASETS[state.view];
     title = ds ? ds.title : "";
@@ -2569,8 +2614,26 @@ document.getElementById("specialWrap").addEventListener("click", function(e){
     if(act === "saveMeta"){
       var a = document.getElementById("metaAmount").value.trim();
       var h = document.getElementById("metaHeads").value.trim();
-      saveObj(PREFIX + "perfMeta", {targetAmount: a, targetHeads: h});
-      toast("目标已保存");
+      var pm = state.perfMonth || monthPrefix();
+      var all = loadObj(PREFIX + "perfMeta", {}) || {};
+      all[pm] = { targetAmount: a, targetHeads: h };
+      saveObj(PREFIX + "perfMeta", all);
+      toast(fmtMonthCN(pm) + "目标已保存");
+      refreshAll();
+      return;
+    }
+    if(act === "pmPrev"){
+      state.perfMonth = monthShift(state.perfMonth || monthPrefix(), -1);
+      refreshAll();
+      return;
+    }
+    if(act === "pmNext"){
+      var nx = monthShift(state.perfMonth || monthPrefix(), 1);
+      if(nx <= monthPrefix()){ state.perfMonth = nx; refreshAll(); }
+      return;
+    }
+    if(act === "pmCur"){
+      state.perfMonth = monthPrefix();
       refreshAll();
       return;
     }
@@ -3091,6 +3154,7 @@ function migrateLegacyNotes(){
 }
 function init(){
   migrateLegacyNotes();
+  migratePerfMeta();
   var storageOK = true;
   try{ localStorage.setItem(PREFIX + "__t", "1"); localStorage.removeItem(PREFIX + "__t"); }
   catch(e){ storageOK = false; }
