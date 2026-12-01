@@ -213,6 +213,16 @@ a{color:var(--primary-deep)}
 .pm-btn:active{background:var(--panel-soft)}
 .pm-label{font-size:16px;color:var(--ink);letter-spacing:.5px}
 .pm-cur{margin-left:auto;border:1px solid #d9cfeb;background:#f6f2fb;color:#7c6a99;border-radius:10px;padding:8px 12px;font-size:13px;cursor:pointer}
+.pm-pick{border:1px solid var(--panel-line);border-radius:10px;padding:7px 10px;font-size:14px;color:var(--ink);background:#fff;font-family:inherit;min-height:36px}
+.pm-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pm-chip{border:1px solid #d9cfeb;background:#fff;color:#7c6a99;border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;min-height:32px}
+.pm-chip.active{background:#7c6a99;color:#fff;border-color:#7c6a99}
+@media (max-width:768px){
+  .pm-switch{flex-wrap:wrap}
+  .pm-label{font-size:14px;white-space:nowrap}
+  .pm-pick{flex:1 1 auto;min-width:130px;font-size:16px}
+  .pm-cur{margin-left:0}
+}
 .bignote-hint{font-size:12px;font-weight:400;color:var(--ink-soft);letter-spacing:1px;margin-left:6px}
 /* 每日任务：子选项（今日备忘 / 待办事项备忘） */
 .todo-subtabs{display:flex;gap:8px;margin-top:16px}
@@ -2103,6 +2113,28 @@ function renderPerfDash(){
   }else{
     mileHtml = '<div class="card perf-chart"><h3>目标节点 · 差额一览</h3><div class="wp-none">先在下方「保存目标」里填月度总业绩目标，这里会自动算出 60% / 80% 节点金额和差额</div></div>';
   }
+  /* 有业绩数据的月份 → 快捷跳转条（最近的在前，最多 8 个） */
+  var monthsSet = {};
+  (data.perfRec || []).concat(data.perfRefund || [], data.perfPre || []).forEach(function(x){
+    var d = x["日期"] || "";
+    if(d.length >= 7) monthsSet[d.slice(0, 7)] = 1;
+  });
+  var chipMonths = Object.keys(monthsSet).sort().reverse().slice(0, 8);
+  var chipHtml = "";
+  chipMonths.forEach(function(mm){
+    chipHtml += '<button class="pm-chip' + (mm === m ? ' active' : '') + '" data-act="pmJump" data-m="' + mm + '">' + fmtMonthCN(mm) + (mm === monthPrefix() ? ' · 本月' : '') + '</button>';
+  });
+  /* 每单明细（按日期倒序） */
+  var recList = "";
+  p.recs.slice().sort(function(a, b){ return (b["日期"] || "") > (a["日期"] || "") ? 1 : -1; }).forEach(function(x){
+    recList += '<div class="wp-entry">' +
+      '<span class="wp-type 其他" style="background:#7c6a99">业绩</span>' +
+      '<span>' + esc(x["备注"] || "未备注") + '</span>' +
+      '<b class="num" style="color:#3f8f5f">' + esc(fmtY(x["金额"])) + '</b>' +
+      (x["人头"] && num(x["人头"]) > 0 ? '<span class="todo-date">人头 ' + esc(x["人头"]) + '</span>' : "") +
+      (x["日期"] ? '<span class="todo-date">' + esc(fmtCN(x["日期"])) + '</span>' : "") +
+      '</div>';
+  });
   var html = '<nav class="subtabs" style="margin-bottom:16px">' +
     '<button class="subtab active" data-sub="perfDash">业绩看板</button>' +
     '<button class="subtab" data-sub="perfRec">业绩录入</button>' +
@@ -2112,8 +2144,10 @@ function renderPerfDash(){
     '<button class="pm-btn" data-act="pmPrev" title="查看上一月">‹</button>' +
     '<b class="pm-label">' + fmtMonthCN(m) + (isCur ? ' · 本月' : '') + '</b>' +
     '<button class="pm-btn" data-act="pmNext"' + (isCur ? ' disabled' : '') + ' title="查看下一月">›</button>' +
+    '<input type="month" class="pm-pick" id="pmMonthPick" value="' + m + '" min="2020-01" max="' + monthPrefix() + '" title="直接选月份">' +
     (isCur ? '' : '<button class="pm-cur" data-act="pmCur">回到本月</button>') +
     '</div>' +
+    (chipHtml ? '<div class="pm-chips">' + chipHtml + '</div>' : '') +
     '<div class="perf-cards">' +
     '<div class="card perf-card"><div class="num">' + fmtY(p.total) + '</div><div class="lbl">' + pmShort + '总业绩</div></div>' +
     '<div class="card perf-card"><div class="num red">-' + fmtY(p.refund) + '</div><div class="lbl">' + pmShort + '退费（' + p.refs.length + '笔）</div></div>' +
@@ -2134,6 +2168,8 @@ function renderPerfDash(){
     '<div style="background:#e6ddf0;border-radius:10px;height:14px;margin-top:6px;overflow:hidden"><div style="width:' + Math.round(hpct * 100) + '%;background:#b99a63;height:100%;border-radius:10px"></div></div>' +
     (refundList ? '<div class="refund-mini">' + pmShort + '退费明细：' + refundList + '</div>' : '<div class="refund-mini">' + pmShort + '暂无退费记录</div>') +
     '</div></div></div>';
+  html += '<div class="card perf-chart"><h3>' + pmShort + '业绩明细（每单）</h3>' +
+    (recList ? recList : '<div class="wp-none">' + pmShort + '暂无业绩记录，去「业绩录入」加一条吧</div>') + '</div>';
   html += '<div class="card perf-chart"><h3>每日业绩</h3>' + chartSvg + '</div>';
   html += mileHtml;
   html += '<div class="card perf-meta">' +
@@ -2632,6 +2668,11 @@ document.getElementById("specialWrap").addEventListener("click", function(e){
       if(nx <= monthPrefix()){ state.perfMonth = nx; refreshAll(); }
       return;
     }
+    if(act === "pmJump"){
+      var mm = btn.getAttribute("data-m") || "";
+      if(mm && mm <= monthPrefix()){ state.perfMonth = mm; refreshAll(); }
+      return;
+    }
     if(act === "pmCur"){
       state.perfMonth = monthPrefix();
       refreshAll();
@@ -2676,6 +2717,18 @@ document.getElementById("specialWrap").addEventListener("input", function(e){
       var foot = document.querySelector('[data-mfoot="' + mk + '"]');
       if(foot) foot.textContent = "最后编辑 " + note[mk].updated;
     }, 500);
+  }
+});
+document.getElementById("specialWrap").addEventListener("change", function(e){
+  if(e.target && e.target.id === "pmMonthPick"){
+    var v = e.target.value || "";
+    if(v && v <= monthPrefix()){
+      state.perfMonth = v;
+      refreshAll();
+    }else if(v){
+      toast("看不了未来的月份");
+      e.target.value = state.perfMonth || monthPrefix();
+    }
   }
 });
 
