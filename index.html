@@ -161,6 +161,40 @@ a{color:var(--primary-deep)}
 .empty{padding:40px 0;text-align:center;color:var(--muted);font-size:14px}
 .empty svg{width:64px;height:64px;opacity:.8;margin-bottom:10px}
 
+/* ---------- Excel 式数据表格 ---------- */
+.wb-table-shell{width:100%;max-width:100%;min-width:0;background:#fff;border:1px solid var(--panel-line);border-radius:16px;overflow:hidden}
+.wb-table-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#f6f2fb;border-bottom:1px solid var(--panel-line);font-size:13px;color:var(--primary-deep)}
+.wb-table-meta b{font-size:14px}
+.wb-table-scroll{width:100%;max-width:100%;max-height:65vh;overflow:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.wb-data-table{width:100%;min-width:1320px;border-collapse:separate;border-spacing:0;table-layout:fixed;background:#fff;font-size:13px;line-height:1.5}
+.wb-data-table th,.wb-data-table td{border-right:1px solid #e7e0ee;border-bottom:1px solid #e7e0ee;padding:10px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.wb-data-table th:last-child,.wb-data-table td:last-child{border-right:none}
+.wb-data-table thead th{position:sticky;top:0;z-index:2;background:#eae2f3;color:#52436f;font-weight:700;white-space:nowrap;box-shadow:inset 0 -1px 0 #cbbdde}
+.wb-data-table tbody tr:nth-child(even){background:#faf8fc}
+.wb-data-table tbody tr:hover{background:#f3eef9}
+.wb-data-table tbody tr:last-child td{border-bottom:none}
+.wb-data-table .wb-cell-name{font-weight:700;color:var(--text)}
+.wb-data-table .wb-cell-date{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wb-data-table .wb-cell-muted{color:var(--muted)}
+.wb-data-table .wb-cell-tel a{color:var(--primary-deep);text-decoration:underline;white-space:nowrap}
+.wb-data-table .wb-cell-note{min-height:44px;white-space:pre-wrap}
+.wb-tags{display:flex;gap:4px;flex-wrap:wrap}
+.wb-tag{display:inline-block;padding:2px 7px;border-radius:7px;background:var(--panel-soft);border:1px solid var(--panel-line);color:var(--primary-deep);font-size:12px}
+.wb-follow{display:inline-block;padding:3px 9px;border-radius:8px;border:1px solid transparent;white-space:nowrap;font-size:12px;font-weight:700}
+.wb-follow-overdue{background:#fbe4e9;border-color:#e7a8ba;color:#b02f55}
+.wb-follow-today{background:#e2efe3;border-color:#b2cfb4;color:#3f7a44}
+.wb-follow-planned{background:#e7eefb;border-color:#b9cbe8;color:#3f6099}
+.wb-follow-none{background:#f0eee8;border-color:#ddd6c8;color:#887b68}
+.wb-table-acts{display:flex;gap:6px;align-items:center}
+.wb-table-act{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:6px 10px;background:#fff;border:1px solid var(--panel-line);border-radius:10px;color:var(--primary-deep);font-size:13px;font-family:inherit}
+.wb-table-act:hover{background:var(--panel-soft)}
+.wb-table-act svg{width:16px;height:16px}
+.wb-table-empty{min-height:120px;text-align:center;color:var(--muted);padding:40px 12px !important;background:#fff}
+@media (max-width:768px){
+  .wb-table-shell{border-radius:12px}
+  .wb-data-table th,.wb-data-table td{padding:10px}
+}
+
 /* ---------- 每日任务 ---------- */
 .todo-quick{display:flex;gap:10px;align-items:center;padding:16px 18px;margin-bottom:16px;flex-wrap:wrap}
 .todo-quick input[type=text]{flex:1;min-width:200px;background:#fff;border:1px solid var(--panel-line);border-radius:14px;padding:10px 14px;min-height:44px}
@@ -778,7 +812,7 @@ var DATASETS = {
   },
   ltFollow: {
     title:"长线跟进客户", icon:ICONS.calendar, group:"lt",
-    filterTags:LT_TAGS, tagField:"分类标签", search:true,
+    filterTags:LT_TAGS, tagField:"分类标签", search:true, qfilter:true, tableView:true,
     fields:[
       {n:"姓名", t:"text", req:true},
       {n:"电话", t:"text"},
@@ -917,7 +951,7 @@ Object.keys(DATASETS).forEach(function(k){
 });
 
 /* ================= 数据层 ================= */
-var state = { view:"todo", filter:{}, search:{}, sfilter:{}, gfilter:{}, editing:null, formOpen:false, formDS:null, formDefaults:null };
+var state = { view:"todo", filter:{}, search:{}, sfilter:{}, gfilter:{}, followFilter:{}, sort:{}, editing:null, formOpen:false, formDS:null, formDefaults:null };
 var formPhotos = [];
 var data = {};
 
@@ -949,13 +983,90 @@ function uid(){ return "r" + Date.now().toString(36) + Math.random().toString(36
    数据文件：edu-workbench-data 仓库的 data.json（整库快照 + updated_at）
    令牌只存本机浏览器 localStorage，不写进页面代码；附件大文件仍在 IndexedDB，不参与同步 */
 var SYNC_OWNER = "liaoziyan-1994", SYNC_REPO = "edu-workbench-data", SYNC_BRANCH = "main";
-var SYNC_EXCLUDE = ["syncCfg", "syncState", "cloudRollback", "appIcon"];
+var SYNC_EXCLUDE = ["syncCfg", "syncState", "cloudRollback", "appIcon", "syncBase"];
 var syncBusy = false, syncTimer = null, syncConflict = null;
 
 function syncCfgGet(){ try{ return JSON.parse(localStorage.getItem(PREFIX + "syncCfg")) || null; }catch(e){ return null; } }
 function syncCfgSet(cfg){ try{ if(cfg) localStorage.setItem(PREFIX + "syncCfg", JSON.stringify(cfg)); else localStorage.removeItem(PREFIX + "syncCfg"); }catch(e){} }
 function syncStGet(){ try{ return JSON.parse(localStorage.getItem(PREFIX + "syncState")) || {}; }catch(e){ return {}; } }
 function syncStSet(st){ try{ localStorage.setItem(PREFIX + "syncState", JSON.stringify(st)); }catch(e){} }
+function syncBaseGet(){ try{ return JSON.parse(localStorage.getItem(PREFIX + "syncBase")) || {}; }catch(e){ return {}; } }
+function syncBaseSet(d){ try{ localStorage.setItem(PREFIX + "syncBase", JSON.stringify(d || {})); }catch(e){} }
+
+/* 三方合并：base=上次同步成功的快照，local=本机，remote=云端。
+   目标：两端各自新增/修改的内容都保留，两端各自删除的内容都尊重，绝不整库互盖。 */
+function sk(it, i){
+  if(it && typeof it === "object" && it._id) return "id:" + it._id;
+  try{ return "v:" + JSON.stringify(it); }catch(e){ return "i:" + i; }
+}
+function sv(a, b){ try{ return JSON.stringify(a) === JSON.stringify(b); }catch(e){ return a === b; } }
+function mergeArrays(base, local, remote){
+  var b = {}, l = {}, r = {}, out = [], seen = {};
+  (base || []).forEach(function(it, i){ b[sk(it, i)] = it; });
+  (local || []).forEach(function(it, i){ l[sk(it, i)] = it; });
+  (remote || []).forEach(function(it, i){ r[sk(it, i)] = it; });
+  (local || []).forEach(function(it, i){
+    var k = sk(it, i); if(seen[k]) return; seen[k] = 1;
+    if(k in r){
+      if(!sv(it, r[k]) && (k in b) && !sv(it, b[k]) && sv(r[k], b[k])) out.push(it);
+      else if(!sv(it, r[k]) && (k in b) && sv(it, b[k]) && !sv(r[k], b[k])) out.push(r[k]);
+      else out.push(it); /* 同一条两边都改过：以本机为准 */
+    } else if(!(k in b)) out.push(it); /* 本机新增 */
+    /* k 在 base 有、云端没有 = 云端删了 -> 跟着删 */
+  });
+  (remote || []).forEach(function(it, i){
+    var k = sk(it, i); if(seen[k]) return; seen[k] = 1;
+    if(!(k in l) && !(k in b)) out.push(it); /* 云端新增 */
+    /* k 在 base 有、本机没有 = 本机删了 -> 跟着删 */
+  });
+  return out;
+}
+function noteTs(v){
+  if(typeof v === "number") return v;
+  var m = String(v || "").match(/(\d{1,2})月(\d{1,2})日\s*(\d{1,2}):(\d{2})/);
+  if(!m) return 0;
+  return ((+m[1]) * 31 + (+m[2])) * 1440 + (+m[3]) * 60 + (+m[4]);
+}
+function mergeValue(base, local, remote){
+  var bE = base !== undefined, lE = local !== undefined, rE = remote !== undefined;
+  if(lE && rE){
+    if(Array.isArray(local) && Array.isArray(remote))
+      return mergeArrays(bE && Array.isArray(base) ? base : [], local, remote);
+    if(local && remote && typeof local === "object" && typeof remote === "object"){
+      /* 带 updated 的记事本（"12月4日 14:37" 字符串）：谁写得晚用谁 */
+      var lt = noteTs(local.updated), rt = noteTs(remote.updated);
+      if(lt && rt && lt !== rt) return lt > rt ? local : remote;
+      var o = {}, keys = {};
+      Object.keys(local).forEach(function(k){ keys[k] = 1; });
+      Object.keys(remote).forEach(function(k){ keys[k] = 1; });
+      Object.keys(keys).forEach(function(k){
+        var bv = bE && base && typeof base === "object" ? base[k] : undefined;
+        var mv = mergeValue(bv, local[k], remote[k]);
+        if(mv !== undefined) o[k] = mv;
+      });
+      return o;
+    }
+    if(sv(local, remote)) return local;
+    if(bE){
+      if(sv(remote, base) && !sv(local, base)) return local;
+      if(sv(local, base) && !sv(remote, base)) return remote;
+    }
+    return local; /* 标量两边都改：以本机为准 */
+  }
+  if(lE && !rE) return bE ? undefined : local;   /* 云端删了 / 本机新增 */
+  if(rE && !lE) return bE ? undefined : remote;  /* 本机删了 / 云端新增 */
+  return undefined;
+}
+function mergeData(base, local, remote){
+  var out = {}, keys = {};
+  Object.keys(local || {}).forEach(function(k){ keys[k] = 1; });
+  Object.keys(remote || {}).forEach(function(k){ keys[k] = 1; });
+  Object.keys(keys).forEach(function(k){
+    var v = mergeValue(base ? base[k] : undefined, (local || {})[k], (remote || {})[k]);
+    if(v !== undefined) out[k] = v;
+  });
+  return out;
+}
 
 function collectSyncData(){
   var out = {};
@@ -979,6 +1090,7 @@ function applySyncData(remoteData, remoteAt){
     try{ localStorage.setItem(k, JSON.stringify(remoteData[k])); n++; }catch(e){}
   });
   var st = syncStGet(); st.dirty = false; st.lastSyncedAt = remoteAt || Date.now(); syncStSet(st);
+  syncBaseSet(remoteData || {});   /* 记下这次同步后的基线，供下次三方合并用 */
   /* 关键：同步刷新内存数据层，否则后续编辑会拿旧内存数据反向覆盖 localStorage 和云端 */
   Object.keys(DATASETS).forEach(function(k){ data[k] = loadDS(k); });
   data.todo = loadDS("todo");
@@ -1074,11 +1186,13 @@ function syncPush(force){
     var st = syncStGet(); st.dirty = false; st.lastSyncedAt = payload.updated_at;
     if(res && typeof res === "string") st.lastHead = res;
     syncStSet(st);
+    syncBaseSet(payload.data);   /* 推送成功的数据成为新的合并基线 */
     syncBusy = false; hideSyncBanner(); setSyncDot("ok", "云同步 · 已同步");
     return true;
   })
   .catch(function(e){
     var msg = e && e.message ? e.message : "";
+    if(syncAuthError(msg)) return false;
     /* 双设备同时推送导致的 ref 冲突：转成拉取+冲突提示，不丢任何一边 */
     if(msg.indexOf("ref:422") === 0 || msg.indexOf("ref:409") === 0){
       syncBusy = false;
@@ -1636,6 +1750,14 @@ function perfCalc(m){
     recs: recs, refs: refs, pres: pres
   };
 }
+function followStatusOf(it){
+  var d = (it["下次跟进日期"] || "").trim();
+  if(!d) return "none";
+  var t = todayStr();
+  if(d < t) return "overdue";
+  if(d === t) return "today";
+  return "planned";
+}
 function itemsOf(key){
   var arr = data[key] || [];
   var ds = DATASETS[key];
@@ -1643,6 +1765,7 @@ function itemsOf(key){
   var kw = (state.search[key] || "").trim().toLowerCase();
   var sf = state.sfilter[key];
   var gf = state.gfilter[key];
+  var ff = state.followFilter[key] || "全部";
   var out = arr.filter(function(it){
     if(ds.filterTags && f && f !== "全部"){
       var tags = it[ds.tagField] || [];
@@ -1655,6 +1778,7 @@ function itemsOf(key){
       var cg = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : (it["年级"] || "").trim();
       if(cg !== gf) return false;
     }
+    if(key === "ltFollow" && ff !== "全部" && followStatusOf(it) !== ff) return false;
     if(kw){
       var blob = ["姓名","学校","电话","标题","选题标题","学生/事项","学生姓名","产品名称","院校名称","院校/项目名称"]
         .map(function(n){ return it[n] || ""; }).join(" ").toLowerCase();
@@ -2221,14 +2345,22 @@ function renderSearch(){
     var gOpts = GRADES.concat(["已毕业"]).filter(function(g){ return grades[g]; });
     var sv = state.sfilter[state.view] || "全部";
     var gv = state.gfilter[state.view] || "全部";
+    var fv = state.followFilter[state.view] || "全部";
     html += '<select class="qf-select" id="qfSchool" title="按学校筛选"><option value="全部">全部学校</option>';
     sOpts.forEach(function(s){ html += '<option value="' + esc(s) + '"' + (s === sv ? " selected" : "") + '>' + esc(s) + '</option>'; });
     html += '</select>';
     html += '<select class="qf-select" id="qfGrade" title="按年级筛选"><option value="全部">全部年级</option>';
     gOpts.forEach(function(g){ html += '<option value="' + esc(g) + '"' + (g === gv ? " selected" : "") + '>' + esc(g) + '</option>'; });
     html += '</select>';
-    if((sv !== "全部" || gv !== "全部") && sOpts.length + gOpts.length > 0){
-      html += '<button class="qf-clear" id="qfClear" title="清除学校/年级筛选">清除筛选</button>';
+    if(ds.tableView){
+      html += '<select class="qf-select" id="qfFollow" title="按跟进状态筛选"><option value="全部">全部跟进状态</option>';
+      [["overdue","已逾期"],["today","今天需跟进"],["planned","已约跟进日期"],["none","未设跟进日期"]].forEach(function(o){
+        html += '<option value="' + o[0] + '"' + (o[0] === fv ? " selected" : "") + '>' + o[1] + '</option>';
+      });
+      html += '</select>';
+    }
+    if(sv !== "全部" || gv !== "全部" || fv !== "全部"){
+      html += '<button class="qf-clear" id="qfClear" title="清除全部筛选">清除筛选</button>';
     }
   }
   box.innerHTML = html;
@@ -2327,12 +2459,76 @@ function pillOf(f, v){
   if(f === "流量反馈" || f === "赞收藏"){ if(v === "好" || v === "高") cls += " good"; if(v === "差" || v === "低") cls += " bad"; }
   return cls;
 }
+/* 表格视图：仅渲染 ltFollow 等 tableView 数据集，写 #itemList，不调用其它渲染函数 */
+function renderDataTable(arr){
+  var box = document.getElementById("itemList");
+  var ds = DATASETS[state.view];
+  var all = (data[state.view] || []).length;
+  var FOLLOW_TEXT = { overdue:"已逾期", today:"今天需跟进", planned:"已约跟进日期", none:"—" };
+  var EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M13.5 6.5l3 3"/></svg>';
+  var DEL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></svg>';
+  function blank(v){
+    var s = (v == null ? "" : String(v)).trim();
+    return s ? esc(s) : '<span class="wb-cell-muted">—</span>';
+  }
+  var head = ["姓名","电话","当前年级","学校","分类标签","跟进状态","下次跟进日期","跟进情况","备注","操作"];
+  var widths = [92,128,84,120,152,108,118,210,180,104];
+  var html = '<div class="wb-table-shell">' +
+    '<div class="wb-table-meta"><b>' + esc(ds ? ds.title : "数据") + '</b>' +
+      '<span>显示 ' + arr.length + ' / ' + all + ' 条' + (arr.length !== all ? '（已筛选）' : '') + '</span></div>' +
+    '<div class="wb-table-scroll"><table class="wb-data-table"><colgroup>';
+  widths.forEach(function(w){ html += '<col style="width:' + w + 'px">'; });
+  html += '</colgroup><thead><tr>';
+  head.forEach(function(h){ html += '<th>' + esc(h) + '</th>'; });
+  html += '</tr></thead><tbody>';
+  if(!arr.length){
+    html += '<tr><td colspan="' + head.length + '" class="wb-table-empty">没有符合筛选/搜索条件的记录</td></tr>';
+  }else{
+    arr.forEach(function(it){
+      var rid = esc(it._id || "");
+      var cg = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : "";
+      var tel = (it["电话"] || "").trim();
+      var telCell = tel ? '<a href="tel:' + esc(tel) + '">' + esc(tel) + '</a>' : '<span class="wb-cell-muted">—</span>';
+      var tags = it["分类标签"] || [];
+      var tagCell = (Array.isArray(tags) && tags.length)
+        ? '<span class="wb-tags">' + tags.map(function(t){ return '<span class="wb-tag">' + esc(t) + '</span>'; }).join("") + '</span>'
+        : '<span class="wb-cell-muted">—</span>';
+      var st = followStatusOf(it);
+      var stCell = '<span class="wb-follow wb-follow-' + st + '">' + esc(FOLLOW_TEXT[st] || "—") + '</span>';
+      var dateCell = (it["下次跟进日期"] || "").trim()
+        ? '<span class="wb-cell-date">' + esc(it["下次跟进日期"]) + '</span>'
+        : '<span class="wb-cell-muted">—</span>';
+      html += '<tr data-rid="' + rid + '">' +
+        '<td class="wb-cell-name">' + blank(it["姓名"]) + '</td>' +
+        '<td class="wb-cell-tel">' + telCell + '</td>' +
+        '<td>' + blank(cg) + '</td>' +
+        '<td>' + blank(it["学校"]) + '</td>' +
+        '<td>' + tagCell + '</td>' +
+        '<td>' + stCell + '</td>' +
+        '<td>' + dateCell + '</td>' +
+        '<td class="wb-cell-note">' + blank(it["跟进情况"]) + '</td>' +
+        '<td class="wb-cell-note">' + blank(it["备注"]) + '</td>' +
+        '<td><div class="wb-table-acts">' +
+          '<button class="wb-table-act" title="编辑" data-act="edit" data-rid="' + rid + '">' + EDIT_ICON + '</button>' +
+          '<button class="wb-table-act" title="删除" data-act="del" data-rid="' + rid + '">' + DEL_ICON + '</button>' +
+        '</div></td>' +
+      '</tr>';
+    });
+  }
+  html += '</tbody></table></div></div>';
+  box.innerHTML = html;
+}
 function renderList(){
   var box = document.getElementById("itemList");
   var empty = document.getElementById("emptyState");
   var ds = DATASETS[state.view];
   if(!ds){ box.innerHTML = ""; empty.classList.add("hidden"); return; }
   var arr = itemsOf(state.view);
+  if(ds.tableView){
+    empty.classList.add("hidden");
+    renderDataTable(arr);
+    return;
+  }
   if(!arr.length){
     box.innerHTML = "";
     empty.classList.remove("hidden");
@@ -2754,6 +2950,7 @@ document.getElementById("searchWrap").addEventListener("input", function(e){
 document.getElementById("searchWrap").addEventListener("change", function(e){
   if(e.target && e.target.id === "qfSchool"){ state.sfilter[state.view] = e.target.value; }
   else if(e.target && e.target.id === "qfGrade"){ state.gfilter[state.view] = e.target.value; }
+  else if(e.target && e.target.id === "qfFollow"){ state.followFilter[state.view] = e.target.value; }
   else{ return; }
   renderSearch();
   renderStats();
@@ -2763,6 +2960,7 @@ document.getElementById("searchWrap").addEventListener("click", function(e){
   if(e.target && e.target.id === "qfClear"){
     state.sfilter[state.view] = "全部";
     state.gfilter[state.view] = "全部";
+    state.followFilter[state.view] = "全部";
     renderSearch();
     renderStats();
     renderList();
