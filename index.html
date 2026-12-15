@@ -509,10 +509,6 @@ a{color:var(--primary-deep)}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v10L15 20.5H6A1.5 1.5 0 0 1 4.5 19V6A1.5 1.5 0 0 1 6 4.5Z" fill="#eae2f3"/><path d="M19.5 16H15v4.5"/><path d="M8 9h8M8 12.5h5"/></svg>
     冲冲冲鸭
   </button>
-  <button data-view="topics">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z"/></svg>
-    自媒体
-  </button>
   <button data-view="perfDash">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="12" width="4" height="8" rx="1.6"/><rect x="10" y="8" width="4" height="12" rx="1.6"/><rect x="16.5" y="4.5" width="4" height="15.5" rx="1.6"/></svg>
     业绩看板
@@ -931,7 +927,6 @@ var NAV = [
     {v:"fuFocus",label:"重点关注",icon:ICONS.star,group:"fu"},
     {v:"fuReferral",label:"转介绍大户",icon:ICONS.people,group:"fu"}
   ]},
-  {label:"自媒体", items:[{v:"topics",label:"选题库",icon:ICONS.book},{v:"copylib",label:"文案库",icon:ICONS.pen}]},
   {label:"XDF相关", items:[
     {v:"perfDash",label:"业绩看板",icon:ICONS.chart,group:"perf"},
     {v:"customersSigned",label:"客户管理",icon:ICONS.people,group:"customers"},
@@ -1859,7 +1854,6 @@ function renderNavActive(){
     var on = (v === cur) ||
       (v === "todo" && cur === "todo") ||
       (v === "memo" && cur === "memo") ||
-      (v === "topics" && GROUPS.media.some(function(s){ return s.v === cur; })) ||
       (v === "perfDash" && GROUPS.perf.some(function(s){ return s.v === cur; })) ||
       (v === "customersSigned" && GROUPS.customers.some(function(s){ return s.v === cur; }));
     el.classList.toggle("active", !!on);
