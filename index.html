@@ -515,7 +515,7 @@ a{color:var(--primary-deep)}
   </button>
   <button data-view="customersSigned">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.5"/><path d="M3.5 20c.5-3.6 2.8-5.5 5.5-5.5s5 1.9 5.5 5.5"/><path d="M16 5.5a3.2 3.2 0 0 1 0 6.2"/><path d="M17.5 14.6c1.7.7 2.7 2.4 3 5.4"/></svg>
-    客户管理
+    学生管理
   </button>
   <button data-view="__all__">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
@@ -646,6 +646,22 @@ function fD(ds){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="#9d8cb8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ds + '</svg>';
 }
 
+var PERF_COURSES = ["AP","ALEVEL","OSSD","SAT","雅思","托福"];
+var PERF_EXTRA_FIELDS = [
+  {n:"课程类型", t:"multi", opts:PERF_COURSES},
+  {n:"课程金额", t:"number"},
+  {n:"渠道", t:"text"},
+  {n:"学校", t:"text"},
+  {n:"年级", t:"gradeauto"},
+  {n:"普初/普高/国际班", t:"sel", opts:["普初","普高","国际班"]},
+  {n:"行课状态", t:"sel", opts:["未开班","上课中","已结课","暂停"]},
+  {n:"行课校区", t:"text"},
+  {n:"各种交接", t:"text"},
+  {n:"特别关注", t:"area"},
+  {n:"学生学习目标", t:"area"},
+  {n:"中介", t:"text"},
+  {n:"优惠情况", t:"area"}
+];
 var DATASETS = {
   topics: {
     title:"选题库", icon:ICONS.book,
@@ -680,6 +696,19 @@ var DATASETS = {
       {n:"电话", t:"text"},
       {n:"年级", t:"gradeauto"},
       {n:"学校", t:"text"},
+      {n:"日期", t:"date"},
+      {n:"课程类型", t:"multi", opts:PERF_COURSES},
+      {n:"金额", t:"number"},
+      {n:"课程金额", t:"number"},
+      {n:"渠道", t:"text"},
+      {n:"普初/普高/国际班", t:"sel", opts:["普初","普高","国际班"]},
+      {n:"行课状态", t:"sel", opts:["未开班","上课中","已结课","暂停"]},
+      {n:"行课校区", t:"text"},
+      {n:"各种交接", t:"text"},
+      {n:"特别关注", t:"area"},
+      {n:"学生学习目标", t:"area"},
+      {n:"中介", t:"text"},
+      {n:"优惠情况", t:"area"},
       {n:"家庭住址", t:"text"},
       {n:"分类标签", t:"multi", opts:MAIN_TAGS},
       {n:"照片", t:"photos"},
@@ -834,10 +863,24 @@ var DATASETS = {
     ]
   },
   perfRec: {
-    title:"业绩录入", icon:ICONS.chart, group:"perf",
+    title:"业绩录入", icon:ICONS.chart, group:"perf", search:true, qfilter:true,
     fields:[
       {n:"日期", t:"date", req:true},
+      {n:"学生姓名", t:"text"},
+      {n:"课程类型", t:"multi", opts:PERF_COURSES},
+      {n:"课程金额", t:"number"},
       {n:"金额", t:"number", req:true},
+      {n:"渠道", t:"text"},
+      {n:"学校", t:"text"},
+      {n:"年级", t:"gradeauto"},
+      {n:"普初/普高/国际班", t:"sel", opts:["普初","普高","国际班"]},
+      {n:"行课状态", t:"sel", opts:["未开班","上课中","已结课","暂停"]},
+      {n:"行课校区", t:"text"},
+      {n:"各种交接", t:"text"},
+      {n:"特别关注", t:"area"},
+      {n:"学生学习目标", t:"area"},
+      {n:"中介", t:"text"},
+      {n:"优惠情况", t:"area"},
       {n:"人头", t:"number"},
       {n:"备注", t:"text", sampleMark:true}
     ]
@@ -852,11 +895,24 @@ var DATASETS = {
     ]
   },
   perfPre: {
-    title:"预收金额登记", icon:ICONS.chart, group:"perf",
+    title:"预收金额登记", icon:ICONS.chart, group:"perf", search:true,
     fields:[
-      {n:"日期", t:"date"},
+      {n:"日期", t:"date", req:true},
       {n:"学生姓名", t:"text", req:true},
+      {n:"课程类型", t:"multi", opts:PERF_COURSES},
+      {n:"课程金额", t:"number"},
       {n:"金额", t:"number", req:true},
+      {n:"渠道", t:"text"},
+      {n:"学校", t:"text"},
+      {n:"年级", t:"gradeauto"},
+      {n:"普初/普高/国际班", t:"sel", opts:["普初","普高","国际班"]},
+      {n:"行课状态", t:"sel", opts:["未开班","上课中","已结课","暂停"]},
+      {n:"行课校区", t:"text"},
+      {n:"各种交接", t:"text"},
+      {n:"特别关注", t:"area"},
+      {n:"学生学习目标", t:"area"},
+      {n:"中介", t:"text"},
+      {n:"优惠情况", t:"area"},
       {n:"备注", t:"text", sampleMark:true}
     ]
   },
@@ -913,7 +969,7 @@ var DATASETS = {
 
 var GROUPS = {
   media:[{v:"topics",label:"选题库"},{v:"copylib",label:"文案库"}],
-  customers:[{v:"customersSigned",label:"已签约学生"},{v:"customersLead",label:"潜课意向学生"}],
+  customers:[{v:"customersSigned",label:"已签约学生"}],
   hkmo:[{v:"hkPolicy",label:"香港·招生政策"},{v:"hkCase",label:"香港·学员案例"},{v:"macPolicy",label:"澳门·招生政策"},{v:"macCase",label:"澳门·学员案例"}],
   icc:[{v:"iccProd",label:"费用及最新优惠"},{v:"iccLead",label:"潜在意向学生"}],
   perf:[{v:"perfDash",label:"业绩看板"},{v:"perfRec",label:"业绩录入"},{v:"perfRefund",label:"退费登记"},{v:"perfPre",label:"预收金额登记"}],
@@ -929,7 +985,7 @@ var NAV = [
   ]},
   {label:"XDF相关", items:[
     {v:"perfDash",label:"业绩看板",icon:ICONS.chart,group:"perf"},
-    {v:"customersSigned",label:"客户管理",icon:ICONS.people,group:"customers"},
+    {v:"customersSigned",label:"学生管理",icon:ICONS.people,group:"customers"},
     {v:"cases",label:"学员案例",icon:ICONS.star},
     {v:"coop",label:"中外合办",icon:ICONS.globe},
     {v:"hkPolicy",label:"港澳高校",icon:ICONS.house,group:"hkmo"},
@@ -944,9 +1000,10 @@ Object.keys(DATASETS).forEach(function(k){
   var f = DATASETS[k].fields[0];
   TITLE_FIELD[k] = f.n;
 });
+TITLE_FIELD.perfRec = "学生姓名";
 
 /* ================= 数据层 ================= */
-var state = { view:"todo", filter:{}, search:{}, sfilter:{}, gfilter:{}, followFilter:{}, sort:{}, editing:null, formOpen:false, formDS:null, formDefaults:null };
+var state = { view:"todo", filter:{}, search:{}, sfilter:{}, gfilter:{}, followFilter:{}, yearFilter:{}, monthFilter:{}, sort:{}, editing:null, formOpen:false, formDS:null, formDefaults:null };
 var formPhotos = [];
 var data = {};
 
@@ -1761,7 +1818,14 @@ function itemsOf(key){
   var sf = state.sfilter[key];
   var gf = state.gfilter[key];
   var ff = state.followFilter[key] || "全部";
+  var yf = state.yearFilter[key] || "";
+  var mf = state.monthFilter[key] || "";
   var out = arr.filter(function(it){
+    if(yf || mf){
+      var dt = String(it["日期"] || "");
+      if(yf && dt.slice(0,4) !== yf) return false;
+      if(mf && dt.slice(5,7) !== mf) return false;
+    }
     if(ds.filterTags && f && f !== "全部"){
       var tags = it[ds.tagField] || [];
       if(tags.indexOf(f) === -1) return false;
@@ -1775,8 +1839,9 @@ function itemsOf(key){
     }
     if(key === "ltFollow" && ff !== "全部" && followStatusOf(it) !== ff) return false;
     if(kw){
-      var blob = ["姓名","学校","电话","标题","选题标题","学生/事项","学生姓名","产品名称","院校名称","院校/项目名称"]
-        .map(function(n){ return it[n] || ""; }).join(" ").toLowerCase();
+      var cgText = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : "";
+      var blob = ["姓名","学校","电话","标题","选题标题","学生/事项","学生姓名","产品名称","院校名称","院校/项目名称","年级","课程产品","班型"]
+        .map(function(n){ return it[n] || ""; }).concat(cgText).join(" ").toLowerCase();
       var g = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : "";
       blob += " " + g.toLowerCase() + " " + (it["年级"] || "").toLowerCase();
       if(blob.indexOf(kw) === -1) return false;
@@ -2326,6 +2391,14 @@ function renderSearch(){
   var ds = DATASETS[state.view];
   if(!ds || !ds.search){ box.innerHTML = ""; return; }
   var html = '<input type="text" class="search-input" id="searchInput" placeholder="输入姓名 / 学校 / 年级 / 电话 搜索…" value="' + esc(state.search[state.view] || "") + '">';
+  if(state.view === "perfRec" || state.view === "customersSigned"){
+    var years = {}, yy = state.yearFilter[state.view] || "", mm = state.monthFilter[state.view] || "";
+    (data[state.view] || []).forEach(function(it){ var d = it["日期"] || ""; if(d.slice(0,4)) years[d.slice(0,4)] = 1; });
+    html += '<select class="qf-select" id="qfYear"><option value="">全部年份</option>' + Object.keys(years).sort().reverse().map(function(y){ return '<option value="'+y+'"'+(y===yy?' selected':'')+'>'+y+'年</option>'; }).join('') + '</select>';
+    html += '<select class="qf-select" id="qfMonth"><option value="">全部月份</option>';
+    for(var mi=1; mi<=12; mi++){ var mv=(mi<10?'0':'')+mi; html += '<option value="'+mv+'"'+(mv===mm?' selected':'')+'>'+mi+'月</option>'; }
+    html += '</select>';
+  }
   if(ds.qfilter){
     var arr = data[state.view] || [];
     var schools = {}, grades = {};
@@ -2570,6 +2643,14 @@ function renderList(){
       }
     });
     var quick = "";
+    if(state.view === "customersSigned"){
+      var imported = (data.perfRec || []).some(function(r){ return r._sourceSignedId === it._id; });
+      quick += '<button class="btn-mini" data-act="signedToPerf" data-rid="' + esc(it._id || "") + '"' + (imported ? ' disabled' : '') + '>' + (imported ? '已导入业绩' : '导入业绩看板') + '</button>';
+    }
+    if(state.view === "perfPre"){
+      var converted = (data.customersSigned || []).some(function(r){ return r._sourcePreId === it._id; });
+      quick += '<button class="btn-mini" data-act="preToSigned" data-rid="' + esc(it._id || "") + '"' + (converted ? ' disabled' : '') + '>' + (converted ? '已转签约' : '一键转已签约') + '</button>';
+    }
     if(ds.quick === "pub" && it["状态"] !== "已发布"){
       quick = '<button class="btn-mini" data-act="markpub" data-rid="' + esc(it._id) + '">标记已发布</button>';
     }
@@ -2945,6 +3026,8 @@ document.getElementById("searchWrap").addEventListener("change", function(e){
   if(e.target && e.target.id === "qfSchool"){ state.sfilter[state.view] = e.target.value; }
   else if(e.target && e.target.id === "qfGrade"){ state.gfilter[state.view] = e.target.value; }
   else if(e.target && e.target.id === "qfFollow"){ state.followFilter[state.view] = e.target.value; }
+  else if(e.target && e.target.id === "qfYear"){ state.yearFilter[state.view] = e.target.value; }
+  else if(e.target && e.target.id === "qfMonth"){ state.monthFilter[state.view] = e.target.value; }
   else{ return; }
   renderSearch();
   renderStats();
@@ -2955,6 +3038,8 @@ document.getElementById("searchWrap").addEventListener("click", function(e){
     state.sfilter[state.view] = "全部";
     state.gfilter[state.view] = "全部";
     state.followFilter[state.view] = "全部";
+    state.yearFilter[state.view] = "";
+    state.monthFilter[state.view] = "";
     renderSearch();
     renderStats();
     renderList();
@@ -3079,6 +3164,24 @@ document.getElementById("itemList").addEventListener("click", function(e){
       window.scrollTo({top: 0, behavior: "smooth"});
       return;
     }
+    if(act === "signedToPerf"){
+      var st = findItem("customersSigned", rid);
+      if(!st) return;
+      if((data.perfRec || []).some(function(r){ return r._sourceSignedId === rid; })){ toast("这名学生已经导入过业绩"); return; }
+      var rec = transferStudent(st);
+      rec._id = uid(); rec._sourceSignedId = rid;
+      (data.perfRec = data.perfRec || []).unshift(rec); saveDS("perfRec");
+      toast("已导入业绩看板"); refreshAll(); return;
+    }
+    if(act === "preToSigned"){
+      var pre = findItem("perfPre", rid);
+      if(!pre) return;
+      if((data.customersSigned || []).some(function(r){ return r._sourcePreId === rid; })){ toast("这条预收已经转过签约"); return; }
+      var sg = transferStudent(pre);
+      sg._id = uid(); sg._sourcePreId = rid;
+      (data.customersSigned = data.customersSigned || []).unshift(sg); saveDS("customersSigned");
+      toast("已转为已签约学生"); refreshAll(); return;
+    }
     if(act === "markpub"){
       var it2 = findItem(key, rid);
       if(it2){ it2["状态"] = "已发布"; saveDS(key); toast("已标记为已发布"); refreshAll(); }
@@ -3177,6 +3280,17 @@ document.getElementById("appIconClose").addEventListener("click", closeAppIconMo
 document.getElementById("appIconModal").addEventListener("click", function(e){
   if(e.target === this) closeAppIconModal();
 });
+
+/* 学生资料 → 业绩/签约：保留原始字段，不修改来源记录 */
+function transferStudent(src){
+  var out = {};
+  ["日期","学生姓名","姓名","课程类型","课程金额","金额","渠道","学校","年级","_gradeYear","普初/普高/国际班","行课状态","行课校区","各种交接","特别关注","学生学习目标","中介","优惠情况","人头","备注"].forEach(function(k){
+    if(src[k] !== undefined) out[k] = Array.isArray(src[k]) ? src[k].slice() : src[k];
+  });
+  if(!out["学生姓名"]) out["学生姓名"] = src["姓名"] || "";
+  if(!out["日期"]) out["日期"] = todayStr();
+  return out;
+}
 
 /* 工具按钮 */
 document.getElementById("btnExport").addEventListener("click", function(){
