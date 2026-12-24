@@ -703,7 +703,6 @@ var DATASETS = {
       {n:"学校", t:"text"},
       {n:"日期", t:"date"},
       {n:"课程类型", t:"multi", opts:PERF_COURSES},
-      {n:"金额", t:"number"},
       {n:"课程金额", t:"number"},
       {n:"渠道", t:"text"},
       {n:"普初/普高/国际班", t:"sel", opts:["普初","普高","国际班"]},
@@ -2634,6 +2633,7 @@ function renderList(){
     var photos = it["照片"] || [];
     ds.fields.forEach(function(f){
       var v = it[f.n];
+      if((state.view === "perfRec" || state.view === "customersSigned") && f.n === "课程金额" && !v) v = it["金额"];
       if(!v || f.n === TITLE_FIELD[state.view]) return;
       if(f.t === "text" || f.t === "area" || f.t === "photos"){
         if(f.t === "text" && f.n.indexOf("姓名") !== -1) meta += '<span class="pill">' + esc(v) + '</span>';
@@ -2649,10 +2649,8 @@ function renderList(){
         return;
       }
       if(f.t === "number"){
-        var numDisp = v;
-        if(state.view === "perfRec" && f.n === "课程金额" && !numDisp) numDisp = it["金额"];
-        if(f.n.indexOf("金额") !== -1 || f.n === "金额") meta += '<span class="pill money">' + esc(f.n) + ' ' + esc(fmtY(numDisp)) + '</span>';
-        else meta += '<span class="pill date">' + esc(f.n) + ' ' + esc(numDisp) + '</span>';
+        if(f.n.indexOf("金额") !== -1 || f.n === "金额") meta += '<span class="pill money">' + esc(f.n) + ' ' + esc(fmtY(v)) + '</span>';
+        else meta += '<span class="pill date">' + esc(f.n) + ' ' + esc(v) + '</span>';
         return;
       }
       if(f.t === "gradeauto"){
