@@ -150,6 +150,9 @@ a{color:var(--primary-deep)}
 .pill.st-pub{background:#dfe8dc;color:#4e7050;border-color:#b5c8b2}
 .pill.date{background:#fff;color:var(--muted)}
 .pill.money{background:#fff;border-color:#cfe0cf;color:#4e7050}
+.pill.renew-tag{background:#fde9e2;color:#c04a2b;border-color:#f4c2b2;font-weight:600}
+.renew-toggle{min-height:36px;font-size:12px}
+.renew-toggle.on{background:#fde9e2;color:#c04a2b;border-color:#f4c2b2;font-weight:600}
 .item-note{font-size:13px;color:var(--muted);margin-top:8px;word-break:break-all}
 .item-acts{display:flex;gap:8px;flex:0 0 auto}
 .icon-btn{background:#fff;border:1px solid var(--panel-line);border-radius:12px;min-width:40px;min-height:40px;display:flex;align-items:center;justify-content:center;color:var(--primary-deep)}
@@ -868,8 +871,7 @@ var DATASETS = {
       {n:"日期", t:"date", req:true},
       {n:"学生姓名", t:"text"},
       {n:"课程类型", t:"multi", opts:PERF_COURSES},
-      {n:"课程金额", t:"number"},
-      {n:"金额", t:"number", req:true},
+      {n:"课程金额", t:"number", req:true},
       {n:"渠道", t:"text"},
       {n:"学校", t:"text"},
       {n:"年级", t:"gradeauto"},
@@ -882,7 +884,8 @@ var DATASETS = {
       {n:"中介", t:"text"},
       {n:"优惠情况", t:"area"},
       {n:"人头", t:"number"},
-      {n:"备注", t:"text", sampleMark:true}
+      {n:"报名课程", t:"text"},
+      {n:"标签", t:"multi", opts:["重点续费"]}
     ]
   },
   perfRefund: {
@@ -1782,6 +1785,8 @@ function migratePerfMeta(){
 }
 function fmtY(n){ return "¥" + Number(n || 0).toLocaleString(); }
 function num(v){ var x = parseFloat(v); return isNaN(x) ? 0 : x; }
+/* 业绩金额：新录入只填「课程金额」，旧记录只有「金额」，两者兼容取有值者 */
+function perfAmt(it){ var c = num(it["课程金额"]); return c ? c : num(it["金额"]); }
 
 function perfCalc(m){
   if(!m) m = monthPrefix();
@@ -1789,7 +1794,7 @@ function perfCalc(m){
   var refs = (data.perfRefund || []).filter(function(x){ return (x["日期"] || "").indexOf(m) === 0; });
   var pres = (data.perfPre || []).filter(function(x){ return (x["日期"] || "").indexOf(m) === 0; });
   var total = 0, heads = 0, refund = 0, presale = 0;
-  recs.forEach(function(x){ total += num(x["金额"]); heads += num(x["人头"]); });
+  recs.forEach(function(x){ total += perfAmt(x); heads += num(x["人头"]); });
   refs.forEach(function(x){ refund += num(x["金额"]); });
   pres.forEach(function(x){ presale += num(x["金额"]); });
   var meta = perfMetaOfMonth(m);
@@ -1840,8 +1845,9 @@ function itemsOf(key){
     if(key === "ltFollow" && ff !== "全部" && followStatusOf(it) !== ff) return false;
     if(kw){
       var cgText = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : "";
-      var blob = ["姓名","学校","电话","标题","选题标题","学生/事项","学生姓名","产品名称","院校名称","院校/项目名称","年级","课程产品","班型","备注"]
+      var blob = ["姓名","学校","电话","标题","选题标题","学生/事项","学生姓名","产品名称","院校名称","院校/项目名称","年级","课程产品","班型","备注","报名课程"]
         .map(function(n){ return it[n] || ""; }).concat(cgText).join(" ").toLowerCase();
+      if(Array.isArray(it["标签"])) blob += " " + it["标签"].join(" ").toLowerCase();
       var g = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : "";
       blob += " " + g.toLowerCase() + " " + (it["年级"] || "").toLowerCase();
       if(blob.indexOf(kw) === -1) return false;
@@ -2251,7 +2257,7 @@ function renderPerfDash(){
   var meta = perfMetaOfMonth(m);
   /* 每日业绩柱状图 */
   var byDay = {};
-  p.recs.forEach(function(x){ byDay[x["日期"]] = (byDay[x["日期"]] || 0) + num(x["金额"]); });
+  p.recs.forEach(function(x){ byDay[x["日期"]] = (byDay[x["日期"]] || 0) + perfAmt(x); });
   var keys = Object.keys(byDay).sort();
   var mx = 0; keys.forEach(function(k){ if(byDay[k] > mx) mx = byDay[k]; });
   var bars = "";
@@ -2310,10 +2316,12 @@ function renderPerfDash(){
   /* 每单明细（按日期倒序） */
   var recList = "";
   p.recs.slice().sort(function(a, b){ return (b["日期"] || "") > (a["日期"] || "") ? 1 : -1; }).forEach(function(x){
+    var recLabel = x["学生姓名"] || x["备注"] || x["报名课程"] || "未备注";
+    var recRenew = Array.isArray(x["标签"]) && x["标签"].indexOf("重点续费") !== -1;
     recList += '<div class="wp-entry">' +
       '<span class="wp-type 其他" style="background:#7c6a99">业绩</span>' +
-      '<span>' + esc(x["备注"] || "未备注") + '</span>' +
-      '<b class="num" style="color:#3f8f5f">' + esc(fmtY(x["金额"])) + '</b>' +
+      '<span>' + esc(recLabel) + (recRenew ? ' <span class="pill renew-tag">重点续费</span>' : '') + '</span>' +
+      '<b class="num" style="color:#3f8f5f">' + esc(fmtY(perfAmt(x))) + '</b>' +
       (x["人头"] && num(x["人头"]) > 0 ? '<span class="todo-date">人头 ' + esc(x["人头"]) + '</span>' : "") +
       (x["日期"] ? '<span class="todo-date">' + esc(fmtCN(x["日期"])) + '</span>' : "") +
       '</div>';
@@ -2390,7 +2398,8 @@ function renderSearch(){
   var box = document.getElementById("searchWrap");
   var ds = DATASETS[state.view];
   if(!ds || !ds.search){ box.innerHTML = ""; return; }
-  var html = '<input type="text" class="search-input" id="searchInput" placeholder="输入姓名 / 学校 / 年级 / 电话 搜索…" value="' + esc(state.search[state.view] || "") + '">';
+  var ph = state.view === "perfRec" ? "输入姓名 / 报名课程 / 重点续费 搜索…" : "输入姓名 / 学校 / 年级 / 电话 搜索…";
+  var html = '<input type="text" class="search-input" id="searchInput" placeholder="' + ph + '" value="' + esc(state.search[state.view] || "") + '">';
   if(state.view === "perfRec" || state.view === "customersSigned"){
     html += '<button type="button" class="btn-mini" id="btnPerfExcel" style="min-height:44px">导出 Excel</button>';
     var years = {}, yy = state.yearFilter[state.view] || "", mm = state.monthFilter[state.view] || "";
@@ -2526,6 +2535,7 @@ function pillOf(f, v){
   if(f === "热度"){ if(v === "高") cls += " hot-high"; if(v === "低") cls += " hot-low"; }
   if(f === "状态" && v === "已发布") cls += " st-pub";
   if(f === "流量反馈" || f === "赞收藏"){ if(v === "好" || v === "高") cls += " good"; if(v === "差" || v === "低") cls += " bad"; }
+  if(v === "重点续费") cls += " renew-tag";
   return cls;
 }
 /* 表格视图：仅渲染 ltFollow 等 tableView 数据集，写 #itemList，不调用其它渲染函数 */
@@ -2628,8 +2638,10 @@ function renderList(){
         return;
       }
       if(f.t === "number"){
-        if(f.n.indexOf("金额") !== -1 || f.n === "金额") meta += '<span class="pill money">' + esc(f.n) + ' ' + esc(fmtY(v)) + '</span>';
-        else meta += '<span class="pill date">' + esc(f.n) + ' ' + esc(v) + '</span>';
+        var numDisp = v;
+        if(state.view === "perfRec" && f.n === "课程金额" && !numDisp) numDisp = it["金额"];
+        if(f.n.indexOf("金额") !== -1 || f.n === "金额") meta += '<span class="pill money">' + esc(f.n) + ' ' + esc(fmtY(numDisp)) + '</span>';
+        else meta += '<span class="pill date">' + esc(f.n) + ' ' + esc(numDisp) + '</span>';
         return;
       }
       if(f.t === "gradeauto"){
@@ -2640,11 +2652,15 @@ function renderList(){
       if(f.t === "sel"){ meta += '<span class="' + pillOf(f.n, v) + '">' + esc(v) + '</span>'; return; }
       if(f.t === "multi"){
         (Array.isArray(v) ? v : []).forEach(function(tag){
-          meta += '<span class="pill">' + esc(tag) + '</span>';
+          meta += '<span class="' + pillOf(f.n, tag) + '">' + esc(tag) + '</span>';
         });
       }
     });
     var quick = "";
+    if(state.view === "perfRec"){
+      var isRenew = Array.isArray(it["标签"]) && it["标签"].indexOf("重点续费") !== -1;
+      quick += '<button class="btn-mini renew-toggle' + (isRenew ? ' on' : '') + '" data-act="toggleRenew" data-rid="' + esc(it._id || "") + '" title="点击标记 / 取消重点续费">' + (isRenew ? '已标重点续费' : '标为重点续费') + '</button>';
+    }
     if(state.view === "customersSigned"){
       var imported = (data.perfRec || []).some(function(r){ return r._sourceSignedId === it._id; });
       quick += '<button class="btn-mini" data-act="signedToPerf" data-rid="' + esc(it._id || "") + '"' + (imported ? ' disabled' : '') + '>' + (imported ? '已导入业绩' : '导入业绩看板') + '</button>';
@@ -2673,7 +2689,8 @@ function renderList(){
       if(th) attHtml += '<div class="ph-row">' + th + '</div>';
       if(ch) attHtml += '<div class="att-row">' + ch + '</div>';
     }
-    var note = it["备注"] && !isSample(it) ? '<div class="item-note">' + esc(it["备注"]) + '</div>' : "";
+    var noteText = (state.view === "perfRec" && it["报名课程"]) ? it["报名课程"] : it["备注"];
+    var note = noteText && !isSample(it) ? '<div class="item-note">' + esc(noteText) + '</div>' : "";
     html += '<div class="card item-card" data-rid="' + esc(it._id || "") + '">' +
       '<div class="item-top"><div><div class="item-title">' + esc(title) + '</div><div class="item-meta">' + meta + '</div></div>' +
       '<div class="item-acts">' + quick +
@@ -3194,6 +3211,18 @@ document.getElementById("itemList").addEventListener("click", function(e){
       (data.customersSigned = data.customersSigned || []).unshift(sg); saveDS("customersSigned");
       toast("已转为已签约学生"); refreshAll(); return;
     }
+    if(act === "toggleRenew"){
+      var rIt = findItem(key, rid);
+      if(rIt){
+        var tags = Array.isArray(rIt["标签"]) ? rIt["标签"].slice() : [];
+        var ri = tags.indexOf("重点续费");
+        if(ri === -1){ tags.push("重点续费"); toast("已标记「重点续费」，搜索框输入「重点续费」即可筛出"); }
+        else{ tags.splice(ri, 1); toast("已取消「重点续费」标签"); }
+        rIt["标签"] = tags;
+        saveDS(key); refreshAll();
+      }
+      return;
+    }
     if(act === "markpub"){
       var it2 = findItem(key, rid);
       if(it2){ it2["状态"] = "已发布"; saveDS(key); toast("已标记为已发布"); refreshAll(); }
@@ -3296,10 +3325,12 @@ document.getElementById("appIconModal").addEventListener("click", function(e){
 /* 学生资料 → 业绩/签约：保留原始字段，不修改来源记录 */
 function transferStudent(src){
   var out = {};
-  ["日期","学生姓名","姓名","课程类型","课程金额","金额","渠道","学校","年级","_gradeYear","普初/普高/国际班","行课状态","行课校区","各种交接","特别关注","学生学习目标","中介","优惠情况","人头","备注"].forEach(function(k){
+  ["日期","学生姓名","姓名","课程类型","课程金额","金额","渠道","学校","年级","_gradeYear","普初/普高/国际班","行课状态","行课校区","各种交接","特别关注","学生学习目标","中介","优惠情况","人头","报名课程","标签","备注"].forEach(function(k){
     if(src[k] !== undefined) out[k] = Array.isArray(src[k]) ? src[k].slice() : src[k];
   });
   if(!out["学生姓名"]) out["学生姓名"] = src["姓名"] || "";
+  if(!out["报名课程"] && out["备注"]) out["报名课程"] = out["备注"];
+  if(!out["课程金额"] && out["金额"]) out["课程金额"] = out["金额"];
   if(!out["日期"]) out["日期"] = todayStr();
   return out;
 }
@@ -3307,10 +3338,10 @@ function transferStudent(src){
 /* 零依赖 Excel 导出：生成标准 .xlsx（ZIP + OOXML），当前筛选结果即导出行 */
 var XLSX_COLUMNS = [
   ["日期","日期"],["姓名","学生姓名"],["课程类型","课程类型"],["课程金额","课程金额"],
-  ["金额","金额"],["渠道","渠道"],["学校","学校"],["年级","年级"],
+  ["渠道","渠道"],["学校","学校"],["年级","年级"],
   ["普初/普高/国际班","普初/普高/国际班"],["行课状态","行课状态"],["行课校区","行课校区"],
   ["各种交接","各种交接"],["特别关注","特别关注"],["学生学习目标","学生学习目标"],
-  ["中介","中介"],["优惠情况","优惠情况"],["人头","人头"],["备注","备注"]
+  ["中介","中介"],["优惠情况","优惠情况"],["人头","人头"],["报名课程","报名课程"],["重点续费","标签"]
 ];
 function xlsxXml(s){
   return String(s === undefined || s === null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");
@@ -3358,26 +3389,27 @@ function exportPerfExcel(rows, label){
   if(!rows.length){ toast("当前筛选下没有可导出的记录"); return; }
   var sheetRows = [];
   sheetRows.push(XLSX_COLUMNS.map(function(c,i){ return xlsxCell(xlsxColName(i+1)+"1",c[0],false); }).join(""));
-  var sumCourse = 0, sumAmount = 0;
+  var sumCourse = 0;
   rows.forEach(function(it, ri){
     var rn = ri + 2, cells = [];
     XLSX_COLUMNS.forEach(function(c,ci){
       var key = c[1], val = it[key];
       if(key === "学生姓名" && !val) val = it["姓名"] || it["备注"] || "";
-      if(key === "课程类型") val = Array.isArray(val) ? val.join("、") : (val || "");
+      if(key === "课程类型" || key === "标签") val = Array.isArray(val) ? val.join("、") : (val || "");
+      if(key === "课程金额" && !val) val = it["金额"] || "";
+      if(key === "报名课程" && !val) val = it["备注"] || "";
       if(key === "年级") val = it["年级"] ? computeGrade(it["年级"],it["_gradeYear"]) : "";
-      var numeric = (key === "课程金额" || key === "金额" || key === "人头");
+      var numeric = (key === "课程金额" || key === "人头");
       if(numeric && val !== "" && val !== undefined && val !== null) val = Number(val);
       cells.push(xlsxCell(xlsxColName(ci+1)+rn,val,numeric));
     });
-    sumCourse += num(it["课程金额"]); sumAmount += num(it["金额"]); sheetRows.push(cells.join(""));
+    sumCourse += perfAmt(it); sheetRows.push(cells.join(""));
   });
   var totalRow = rows.length + 2, totalCells = [];
   XLSX_COLUMNS.forEach(function(c,ci){
     var ref = xlsxColName(ci+1)+totalRow, v = "";
     if(ci === 0) v = "合计";
     if(c[1] === "课程金额") v = sumCourse;
-    if(c[1] === "金额") v = sumAmount;
     if(c[1] === "人头") v = rows.reduce(function(n,x){ return n + num(x["人头"]); },0);
     totalCells.push(xlsxCell(ref,v,typeof v === "number"));
   });
