@@ -105,7 +105,7 @@ a{color:var(--primary-deep)}
 .qf-select{background:#fff;border:1px solid var(--panel-line);border-radius:16px;padding:10px 14px;min-height:44px;font-size:15px;color:var(--ink);font-family:inherit;max-width:220px;cursor:pointer}
 .qf-select:focus{outline:none;border-color:var(--primary-deep)}
 .qf-clear{background:var(--panel);border:1px dashed var(--primary-deep);border-radius:16px;padding:10px 14px;min-height:44px;font-size:14px;color:var(--primary-deep);font-family:inherit;cursor:pointer}
-@media (max-width:768px){ .search-input{max-width:100%} .qf-select{max-width:calc(50% - 5px)} }
+@media (max-width:768px){ .search-input{max-width:100%} .qf-select{max-width:calc(50% - 5px);font-size:16px} }
 
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .chips:empty{display:none}
@@ -1840,7 +1840,7 @@ function itemsOf(key){
     if(key === "ltFollow" && ff !== "全部" && followStatusOf(it) !== ff) return false;
     if(kw){
       var cgText = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : "";
-      var blob = ["姓名","学校","电话","标题","选题标题","学生/事项","学生姓名","产品名称","院校名称","院校/项目名称","年级","课程产品","班型"]
+      var blob = ["姓名","学校","电话","标题","选题标题","学生/事项","学生姓名","产品名称","院校名称","院校/项目名称","年级","课程产品","班型","备注"]
         .map(function(n){ return it[n] || ""; }).concat(cgText).join(" ").toLowerCase();
       var g = it["年级"] ? computeGrade(it["年级"], it["_gradeYear"]) : "";
       blob += " " + g.toLowerCase() + " " + (it["年级"] || "").toLowerCase();
@@ -2392,12 +2392,14 @@ function renderSearch(){
   if(!ds || !ds.search){ box.innerHTML = ""; return; }
   var html = '<input type="text" class="search-input" id="searchInput" placeholder="输入姓名 / 学校 / 年级 / 电话 搜索…" value="' + esc(state.search[state.view] || "") + '">';
   if(state.view === "perfRec" || state.view === "customersSigned"){
+    html += '<button type="button" class="btn-mini" id="btnPerfExcel" style="min-height:44px">导出 Excel</button>';
     var years = {}, yy = state.yearFilter[state.view] || "", mm = state.monthFilter[state.view] || "";
     (data[state.view] || []).forEach(function(it){ var d = it["日期"] || ""; if(d.slice(0,4)) years[d.slice(0,4)] = 1; });
     html += '<select class="qf-select" id="qfYear"><option value="">全部年份</option>' + Object.keys(years).sort().reverse().map(function(y){ return '<option value="'+y+'"'+(y===yy?' selected':'')+'>'+y+'年</option>'; }).join('') + '</select>';
     html += '<select class="qf-select" id="qfMonth"><option value="">全部月份</option>';
     for(var mi=1; mi<=12; mi++){ var mv=(mi<10?'0':'')+mi; html += '<option value="'+mv+'"'+(mv===mm?' selected':'')+'>'+mi+'月</option>'; }
     html += '</select>';
+    if(yy || mm) html += '<button type="button" class="qf-clear" id="qfDateClear">清除年月</button>';
   }
   if(ds.qfilter){
     var arr = data[state.view] || [];
@@ -2606,7 +2608,7 @@ function renderList(){
   empty.classList.add("hidden");
   var html = "";
   arr.forEach(function(it){
-    var title = it[TITLE_FIELD[state.view]] || "（未命名）";
+    var title = it[TITLE_FIELD[state.view]] || (state.view === "perfRec" ? (it["备注"] || "") : "") || "（未命名）";
     var meta = "";
     var photos = it["照片"] || [];
     ds.fields.forEach(function(f){
@@ -3034,6 +3036,16 @@ document.getElementById("searchWrap").addEventListener("change", function(e){
   renderList();
 });
 document.getElementById("searchWrap").addEventListener("click", function(e){
+  if(e.target && e.target.id === "btnPerfExcel"){
+    exportPerfExcel(itemsOf(state.view), state.view === "customersSigned" ? "已签约学生" : "实际业绩");
+    return;
+  }
+  if(e.target && e.target.id === "qfDateClear"){
+    state.yearFilter[state.view] = "";
+    state.monthFilter[state.view] = "";
+    renderSearch(); renderStats(); renderList();
+    return;
+  }
   if(e.target && e.target.id === "qfClear"){
     state.sfilter[state.view] = "全部";
     state.gfilter[state.view] = "全部";
@@ -3290,6 +3302,105 @@ function transferStudent(src){
   if(!out["学生姓名"]) out["学生姓名"] = src["姓名"] || "";
   if(!out["日期"]) out["日期"] = todayStr();
   return out;
+}
+
+/* 零依赖 Excel 导出：生成标准 .xlsx（ZIP + OOXML），当前筛选结果即导出行 */
+var XLSX_COLUMNS = [
+  ["日期","日期"],["姓名","学生姓名"],["课程类型","课程类型"],["课程金额","课程金额"],
+  ["金额","金额"],["渠道","渠道"],["学校","学校"],["年级","年级"],
+  ["普初/普高/国际班","普初/普高/国际班"],["行课状态","行课状态"],["行课校区","行课校区"],
+  ["各种交接","各种交接"],["特别关注","特别关注"],["学生学习目标","学生学习目标"],
+  ["中介","中介"],["优惠情况","优惠情况"],["人头","人头"],["备注","备注"]
+];
+function xlsxXml(s){
+  return String(s === undefined || s === null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");
+}
+function xlsxCell(ref, value, numeric){
+  if(numeric && value !== "" && !isNaN(Number(value))) return '<c r="'+ref+'"><v>'+Number(value)+'</v></c>';
+  return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xlsxXml(value)+'</t></is></c>';
+}
+function xlsxColName(n){
+  var s = "";
+  while(n > 0){ n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); }
+  return s;
+}
+function crc32(bytes){
+  var table = crc32.table;
+  if(!table){
+    table = crc32.table = [];
+    for(var n=0; n<256; n++){ var c=n; for(var k=0; k<8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); table[n] = c >>> 0; }
+  }
+  var c = 0xFFFFFFFF;
+  for(var i=0; i<bytes.length; i++) c = table[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStored(files){
+  var encoder = new TextEncoder(), locals = [], centrals = [], offset = 0, now = new Date();
+  var dosTime = ((now.getHours() & 15) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() / 2) & 31);
+  var dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+  function u16(a,o,v){ a[o]=v&255; a[o+1]=(v>>>8)&255; }
+  function u32(a,o,v){ a[o]=v&255; a[o+1]=(v>>>8)&255; a[o+2]=(v>>>16)&255; a[o+3]=(v>>>24)&255; }
+  files.forEach(function(f){
+    var name = encoder.encode(f.name), body = encoder.encode(f.body), crc = crc32(body), len = locals.length;
+    var lh = new Uint8Array(30 + name.length); u32(lh,0,0x04034b50); u16(lh,4,20); u16(lh,6,0x0800); u16(lh,8,0); u16(lh,10,dosTime); u16(lh,12,dosDate); u32(lh,14,crc); u32(lh,18,body.length); u32(lh,22,body.length); u16(lh,26,name.length); u16(lh,28,0); lh.set(name,30);
+    locals.push(lh, body);
+    var ch = new Uint8Array(46 + name.length); u32(ch,0,0x02014b50); u16(ch,4,20); u16(ch,6,20); u16(ch,8,0x0800); u16(ch,10,0); u16(ch,12,dosTime); u16(ch,14,dosDate); u32(ch,16,crc); u32(ch,20,body.length); u32(ch,24,body.length); u16(ch,28,name.length); u32(ch,42,offset); ch.set(name,46); centrals.push(ch);
+    offset += lh.length + body.length;
+  });
+  var centralSize = centrals.reduce(function(n,a){ return n + a.length; },0), end = new Uint8Array(22);
+  u32(end,0,0x06054b50); u16(end,8,files.length); u16(end,10,files.length); u32(end,12,centralSize); u32(end,16,offset);
+  var out = new Uint8Array(offset + centralSize + 22), pos = 0;
+  locals.concat(centrals).forEach(function(a){ out.set(a,pos); pos += a.length; }); out.set(end,pos);
+  return out;
+}
+function exportPerfExcel(rows, label){
+  rows = (rows || []).slice().sort(function(a,b){ return (a["日期"] || "").localeCompare(b["日期"] || ""); });
+  if(!rows.length){ toast("当前筛选下没有可导出的记录"); return; }
+  var sheetRows = [];
+  sheetRows.push(XLSX_COLUMNS.map(function(c,i){ return xlsxCell(xlsxColName(i+1)+"1",c[0],false); }).join(""));
+  var sumCourse = 0, sumAmount = 0;
+  rows.forEach(function(it, ri){
+    var rn = ri + 2, cells = [];
+    XLSX_COLUMNS.forEach(function(c,ci){
+      var key = c[1], val = it[key];
+      if(key === "学生姓名" && !val) val = it["姓名"] || it["备注"] || "";
+      if(key === "课程类型") val = Array.isArray(val) ? val.join("、") : (val || "");
+      if(key === "年级") val = it["年级"] ? computeGrade(it["年级"],it["_gradeYear"]) : "";
+      var numeric = (key === "课程金额" || key === "金额" || key === "人头");
+      if(numeric && val !== "" && val !== undefined && val !== null) val = Number(val);
+      cells.push(xlsxCell(xlsxColName(ci+1)+rn,val,numeric));
+    });
+    sumCourse += num(it["课程金额"]); sumAmount += num(it["金额"]); sheetRows.push(cells.join(""));
+  });
+  var totalRow = rows.length + 2, totalCells = [];
+  XLSX_COLUMNS.forEach(function(c,ci){
+    var ref = xlsxColName(ci+1)+totalRow, v = "";
+    if(ci === 0) v = "合计";
+    if(c[1] === "课程金额") v = sumCourse;
+    if(c[1] === "金额") v = sumAmount;
+    if(c[1] === "人头") v = rows.reduce(function(n,x){ return n + num(x["人头"]); },0);
+    totalCells.push(xlsxCell(ref,v,typeof v === "number"));
+  });
+  sheetRows.push(totalCells.join(""));
+  var lastCol = xlsxColName(XLSX_COLUMNS.length), dim = "A1:"+lastCol+totalRow;
+  var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="'+dim+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+XLSX_COLUMNS.map(function(c,i){ var w = c[0].length > 6 ? 20 : 14; return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }).join("")+'</cols><sheetData>'+sheetRows.map(function(r,i){ return '<row r="'+(i+1)+'">'+r+'</row>'; }).join("")+'</sheetData><autoFilter ref="A1:'+lastCol+(rows.length+1)+'"/></worksheet>';
+  var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+  var rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+xlsxXml(label)+'" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6DDF0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  var bytes = zipStored([
+    {name:"[Content_Types].xml",body:contentTypes},{name:"_rels/.rels",body:rootRels},
+    {name:"xl/workbook.xml",body:workbook},{name:"xl/_rels/workbook.xml.rels",body:wbRels},
+    {name:"xl/styles.xml",body:styles},{name:"xl/worksheets/sheet1.xml",body:sheet}
+  ]);
+  var blob = new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  var y = state.yearFilter[state.view] || "全部年份", m = state.monthFilter[state.view] || "全部月份";
+  a.download = label + "-" + y + "-" + m + "-" + todayStr() + ".xlsx";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },1500);
+  toast("已导出 " + rows.length + " 条记录");
 }
 
 /* 工具按钮 */
