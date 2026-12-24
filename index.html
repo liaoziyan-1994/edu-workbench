@@ -1856,6 +1856,15 @@ function itemsOf(key){
     }
     return true;
   });
+  if(key === "customersSigned"){
+    out.sort(function(a, b){
+      var da = a["日期"] || "", db = b["日期"] || "";
+      if(!da && !db) return 0;
+      if(!da) return 1;
+      if(!db) return -1;
+      return da < db ? 1 : (da > db ? -1 : 0);
+    });
+  }
   return out;
 }
 function totalItems(){
