@@ -419,6 +419,8 @@ a{color:var(--primary-deep)}
   .bottombar button.active{color:#fdf9ee;background:var(--primary-deep)}
   #toast{bottom:110px}
   .item-acts .icon-btn{min-width:44px;min-height:44px}
+  .item-top{flex-wrap:wrap}
+  .item-acts{flex:1 1 100%;justify-content:flex-end;flex-wrap:wrap}
 }
 </style>
 </head>
@@ -2660,6 +2662,8 @@ function renderList(){
     if(state.view === "perfRec"){
       var isRenew = Array.isArray(it["标签"]) && it["标签"].indexOf("重点续费") !== -1;
       quick += '<button class="btn-mini renew-toggle' + (isRenew ? ' on' : '') + '" data-act="toggleRenew" data-rid="' + esc(it._id || "") + '" title="点击标记 / 取消重点续费">' + (isRenew ? '已标重点续费' : '标为重点续费') + '</button>';
+      var toSigned = (data.customersSigned || []).some(function(r){ return r._sourcePerfRecId === it._id || (it._sourceSignedId && r._id === it._sourceSignedId); });
+      quick += '<button class="btn-mini" data-act="perfToSigned" data-rid="' + esc(it._id || "") + '"' + (toSigned ? ' disabled' : '') + '>' + (toSigned ? '已导入已签约' : '导入已签约学生') + '</button>';
     }
     if(state.view === "customersSigned"){
       var imported = (data.perfRec || []).some(function(r){ return r._sourceSignedId === it._id; });
@@ -3210,6 +3214,16 @@ document.getElementById("itemList").addEventListener("click", function(e){
       sg._id = uid(); sg._sourcePreId = rid;
       (data.customersSigned = data.customersSigned || []).unshift(sg); saveDS("customersSigned");
       toast("已转为已签约学生"); refreshAll(); return;
+    }
+    if(act === "perfToSigned"){
+      var pr = findItem("perfRec", rid);
+      if(!pr) return;
+      if((data.customersSigned || []).some(function(r){ return r._sourcePerfRecId === rid || (pr._sourceSignedId && r._id === pr._sourceSignedId); })){ toast("这条业绩已导入过已签约学生"); return; }
+      var sg2 = transferStudent(pr);
+      if(!sg2["姓名"]) sg2["姓名"] = pr["学生姓名"] || pr["备注"] || "";
+      sg2._id = uid(); sg2._sourcePerfRecId = rid;
+      (data.customersSigned = data.customersSigned || []).unshift(sg2); saveDS("customersSigned");
+      toast("已导入已签约学生"); refreshAll(); return;
     }
     if(act === "toggleRenew"){
       var rIt = findItem(key, rid);
