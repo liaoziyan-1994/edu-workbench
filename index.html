@@ -151,6 +151,9 @@ a{color:var(--primary-deep)}
 .pill.date{background:#fff;color:var(--muted)}
 .pill.money{background:#fff;border-color:#cfe0cf;color:#4e7050}
 .pill.renew-tag{background:#fde9e2;color:#c04a2b;border-color:#f4c2b2;font-weight:600}
+.pill.tag-focus{background:#fde2e2;color:#b42318;border-color:#f3a9a2;font-weight:700}
+.pill.tag-renew{background:#fff0cf;color:#a96200;border-color:#f2cf8a;font-weight:700}
+.pill.tag-plan{background:#e9dffa;color:#6638a6;border-color:#cbb4ec;font-weight:700}
 .renew-toggle{min-height:36px;font-size:12px}
 .renew-toggle.on{background:#fde9e2;color:#c04a2b;border-color:#f4c2b2;font-weight:600}
 .item-note{font-size:13px;color:var(--muted);margin-top:8px;word-break:break-all}
@@ -715,6 +718,7 @@ var DATASETS = {
       {n:"优惠情况", t:"area"},
       {n:"家庭住址", t:"text"},
       {n:"分类标签", t:"multi", opts:MAIN_TAGS},
+      {n:"标签", t:"multi", opts:["重点关注","续费","全程升学规划服务"]},
       {n:"照片", t:"photos"},
       {n:"备注", t:"text", sampleMark:true}
     ]
@@ -2546,6 +2550,9 @@ function pillOf(f, v){
   if(f === "状态" && v === "已发布") cls += " st-pub";
   if(f === "流量反馈" || f === "赞收藏"){ if(v === "好" || v === "高") cls += " good"; if(v === "差" || v === "低") cls += " bad"; }
   if(v === "重点续费") cls += " renew-tag";
+  if(v === "重点关注") cls += " tag-focus";
+  if(v === "续费") cls += " tag-renew";
+  if(v === "全程升学规划服务") cls += " tag-plan";
   return cls;
 }
 /* 表格视图：仅渲染 ltFollow 等 tableView 数据集，写 #itemList，不调用其它渲染函数 */
